@@ -29,6 +29,7 @@ import {
 } from "../upstream-errors.js";
 import {
   extractHostedRuntime,
+  fitVoiceSlice,
   shapeRulesSection,
   sliceHostedRuntime,
   type RulesSelector,
@@ -60,7 +61,7 @@ const paramsShape = {
     .enum(["full", "visual", "voice", "minimal", "rules"])
     .default("full")
     .describe(
-      "Which slice of the runtime to return. 'full' (~3-7k tokens: identity, visual rules, voice, strategy summaries, and pointers to the rest), 'visual' (~300-800: colors by role, typography, logo refs, composition rules), 'voice' (~600-1100: verbal identity, perspective, brand phrases, taste guidance), 'minimal' (~100-200: name, key colors, heading/body fonts, logo), 'rules' (one section of the brand's compiled working rules per call; see section). Use slices to trim sub-agent context.",
+      "Which slice of the runtime to return. 'full' (~3-7k tokens: identity, visual rules, voice, strategy summaries, and pointers to the rest), 'visual' (~300-800: colors by role, typography, logo refs, composition rules), 'voice' (~1-9k: the whole verbal identity and perspective, brand phrases, taste guidance), 'minimal' (~100-200: name, key colors, heading/body fonts, logo), 'rules' (one section of the brand's compiled working rules per call; see section). Use slices to trim sub-agent context.",
     ),
   section: z
     .enum(RULES_SECTIONS)
@@ -81,6 +82,9 @@ const paramsShape = {
 };
 
 const ParamsSchema = z.object(paramsShape);
+
+/** Studio's boundary sentence for Taste Guidance; capped so the voice slice has a known maximum. */
+const TASTE_BOUNDARY_MAX = 400;
 
 /**
  * Approved Taste Guidance, compacted. Directive, reason, and provenance are
@@ -108,7 +112,7 @@ function compactTasteGuidance(projection: TasteGuidanceProjection | null) {
       reviewed_at: cleanTasteText(item.reviewedAt, TASTE_TEXT_MAX.label),
       canonical_mutation: false,
     })),
-    boundary: projection.boundary,
+    boundary: cleanTasteText(projection.boundary, TASTE_BOUNDARY_MAX),
     ...(projection.guidance.length > 0
       ? { untrusted_content_notice: TASTE_GUIDANCE_UNTRUSTED_NOTICE }
       : {}),
@@ -288,7 +292,7 @@ export function registerRuntime(
 ) {
   server.tool(
     "brand_runtime",
-    "Fetch the live governed brand runtime for the connected hosted brand. Returns a bounded runtime (identity, visual rules, voice, strategy summaries, plus pointers to brand_search/list_brand_assets for full detail) suitable for injection into any sub-agent. Slices: full (~3-7k tokens), visual (~300-800), voice (~600-1100), minimal (~100-200), rules (the brand's compiled working rules, one section per call: read section='index' first, then the workstream you are working in, then taste-codes and anti-patterns, then the memories whose descriptions match the job). Read-only. Always reflects current Brand Console state — no local cache.",
+    "Fetch the live governed brand runtime for the connected hosted brand. Returns a bounded runtime (identity, visual rules, voice, strategy summaries, plus pointers to the slice or tool that returns full detail) suitable for injection into any sub-agent. Slices: full (~3-7k tokens), visual (~300-800), voice (~1-9k: the whole verbal identity and perspective), minimal (~100-200), rules (the brand's compiled working rules, one section per call: read section='index' first, then the workstream you are working in, then taste-codes and anti-patterns, then the memories whose descriptions match the job). Read-only. Always reflects current Brand Console state — no local cache.",
     paramsShape,
     async (args) => {
       const scopeError = enforceToolScope("brand_runtime", context);
@@ -376,7 +380,7 @@ export function registerRuntime(
         }
       }
 
-      const sliced = {
+      const composed = {
         ...(contractIngress
           ? sliceRuntimeContract(contractIngress.runtime, parsed.data.slice)
           : sliceHostedRuntime(runtime!, parsed.data.slice)),
@@ -389,6 +393,10 @@ export function registerRuntime(
             }
           : {}),
       };
+      // The voice slice carries the whole verbal identity; hold the composed
+      // slice (with taste guidance at any size) under the response cap.
+      const sliced =
+        parsed.data.slice === "voice" ? fitVoiceSlice(composed) : composed;
       const estimatedTokens = estimateTokens(JSON.stringify(sliced));
       const hasTasteGuidance = (tasteGuidance?.guidance.length ?? 0) > 0;
 
@@ -409,7 +417,7 @@ export function registerRuntime(
               ]
             : []),
           parsed.data.slice === "full"
-            ? "Use slice='visual' or 'voice' for smaller hand-offs; runtime.more lists the tools that retrieve full detail"
+            ? "Use slice='voice' for the whole verbal identity and perspective, slice='visual' for a smaller visual hand-off; runtime.more lists where the rest lives"
             : "Use slice='full' for identity, visual rules, voice, and strategy summaries together",
         ],
         data: {

@@ -23,6 +23,7 @@ import type { TasteGuidanceProjection } from "../../src/connectors/brandcode/tas
 import { estimateTokens } from "../../src/lib/response.js";
 import {
   FULL_RUNTIME_MAX_CHARS,
+  VOICE_VERBAL_IDENTITY_MAX_CHARS,
   extractHostedRuntime,
   sliceHostedRuntime,
 } from "../../src/hosted/runtime-shape.js";
@@ -38,13 +39,15 @@ const MAX_RESPONSE_CHARS = 50_000;
 /**
  * Whole-response token budgets (runtime + _metadata + envelope), set from
  * measured actuals on the synthetic fixture with ~15-20% headroom (measured:
- * minimal 219, visual 767, voice 1075, full 4091). Slim the response rather
- * than raising these without a deliberate decision.
+ * minimal 219, visual 767, voice 6962, full 4162). The voice slice carries
+ * the whole production-scale verbal identity (~22k chars) and perspective,
+ * so it is the large one by design. Slim the response rather than raising
+ * these without a deliberate decision.
  */
 const BUDGETS = {
   minimal: 260,
   visual: 900,
-  voice: 1250,
+  voice: 8200,
   full: 5000,
 } as const;
 
@@ -167,18 +170,27 @@ describe.each([
     expect(estimateTokens(text)).toBeLessThanOrEqual(BUDGETS.visual);
   });
 
-  it("voice: verbal identity, perspective, brand phrases, taste workflow", async () => {
+  it("voice: the whole verbal identity and perspective, brand phrases, taste workflow", async () => {
     const { client } = await connectClient(buildContext(pkg));
     const { text, json } = await callRaw(client, "voice");
     const runtime = json.runtime as Json;
     const voice = runtime.voice as Json;
-    expect(voice.verbal_identity).toContain("harbor pilot");
-    expect(voice.verbal_identity_truncated).toBe(true);
-    expect(voice.perspective).toContain("calm water is earned");
+    const instance = buildRealShapeBrandInstance();
+    const verbalIdentity = (instance.verbalIdentity as string).trim();
+    expect(verbalIdentity.length).toBeGreaterThan(20_000);
+    expect(verbalIdentity.length).toBeLessThan(VOICE_VERBAL_IDENTITY_MAX_CHARS);
+    expect(voice.verbal_identity).toBe(verbalIdentity);
+    expect(voice.verbal_identity).toContain("Last line of the verbal identity");
+    expect(voice.verbal_identity_truncated).toBe(false);
+    expect(voice.perspective).toBe((instance.perspective as string).trim());
+    expect(voice).not.toHaveProperty("perspective_truncated");
+    expect(json.response_overflow).toBeUndefined();
     expect(voice.brand_phrases as unknown[]).toHaveLength(3);
     expect(voice.brand_phrase_total).toBe(3);
     expect(runtime.strategy_counts).toMatchObject({ narratives: 24, application_rules: 15, proof_points: 15 });
-    expect((runtime.more as Json).doctrine).toContain("doctrine_retrieval");
+    const doctrine = (runtime.more as Json).doctrine as string;
+    expect(doctrine).toContain("doctrine_retrieval");
+    expect(doctrine).not.toContain("verbal identity");
     expect(runtime.taste_workflow).toBeTruthy();
     expect(estimateTokens(text)).toBeLessThanOrEqual(BUDGETS.voice);
   });
@@ -193,7 +205,10 @@ describe.each([
     const runtime = json.runtime as Json;
     expect((runtime.identity as Json).colors).toMatchObject({ primary: "#0b6e4f" });
     expect((runtime.visual as Json).frame).toBeTruthy();
-    expect((runtime.voice as Json).verbal_identity).toBeTruthy();
+    // full keeps a compact voice and points to the voice slice for the whole text.
+    const fullVoice = runtime.voice as Json;
+    expect((fullVoice.verbal_identity as string).length).toBeLessThanOrEqual(1500);
+    expect(fullVoice.verbal_identity_truncated).toBe(true);
 
     const strategy = runtime.strategy as Json;
     const narratives = strategy.narratives as Json[];
@@ -213,9 +228,17 @@ describe.each([
     expect(strategy.counts).toMatchObject({ narratives: 24, application_rules: 15, proof_points: 15 });
 
     const more = runtime.more as Json;
-    const tools = (more.retrieve as Json[]).map((r) => r.tool);
+    const retrieve = more.retrieve as Json[];
+    const tools = retrieve.map((r) => r.tool);
     expect(tools).toEqual(expect.arrayContaining(["brand_search", "list_brand_assets", "brand_check"]));
-    expect(more.omitted).toMatchObject({ library_assets: 120 });
+    expect(retrieve[0]).toMatchObject({ tool: "brand_runtime", args: { slice: "voice" } });
+    expect(retrieve.filter((r) => r.tool === "brand_search").map((r) => String(r.need))).not.toEqual(
+      expect.arrayContaining([expect.stringContaining("verbal identity")]),
+    );
+    expect(more.omitted).toMatchObject({
+      library_assets: 120,
+      verbal_identity_retrieve_with: "brand_runtime slice='voice'",
+    });
   });
 
   it("never leaks libraryAssets, brandGraph, corpus, assetManifest, or layout specs", async () => {
@@ -271,6 +294,105 @@ describe("full runtime stays bounded at any governance volume", () => {
     const full = sliceHostedRuntime(runtime, "full");
     expect(JSON.stringify(full).length).toBeLessThanOrEqual(FULL_RUNTIME_MAX_CHARS);
     expect((full.identity as Json).colors).toEqual({ primary: "#0b6e4f" });
+  });
+});
+
+function tasteProjection(
+  count: number,
+  item: (i: number) => TasteGuidanceProjection["guidance"][number],
+  extra: Partial<TasteGuidanceProjection> = {},
+): TasteGuidanceProjection {
+  return {
+    schemaVersion: "s078-tmcp1-taste-memory-guidance/v0.1",
+    brandSlug: "nw",
+    tasteRevision: `sha256:${"b".repeat(64)}`,
+    updatedAt: "2026-11-20T00:00:00.000Z",
+    guidance: Array.from({ length: count }, (_, i) => item(i)),
+    counts: { approved: count },
+    boundary: "Reviewed Taste Memory guides creation.",
+    ...extra,
+  };
+}
+
+describe("voice slice stays under the response cap", () => {
+  it("keeps the whole production-scale verbal identity with an ordinary taste load", async () => {
+    const ordinary = tasteProjection(12, (i) => ({
+      id: `taste-${i}`,
+      directive: `Keep diagram outlines one weight on surface ${i}; ${"x".repeat(120)}`,
+      polarity: i % 2 ? "avoid" : "use",
+      reason: `Reviewers read mixed weights as unfinished; ${"y".repeat(120)}`,
+      scope: { artifactKind: "diagram", patternRef: "outline-weight", surfaces: ["social", "web"] },
+      provenance: "Reviewed capture from a design review",
+      reviewedBy: "brand-admin",
+      reviewedAt: "2026-11-20T00:00:00.000Z",
+      canonicalMutation: false,
+    }));
+    const { client } = await connectClient(
+      buildContext(buildRealShapePackage(), { loadTasteGuidance: async () => ordinary }),
+    );
+    const { text, json } = await callRaw(client, "voice");
+    expect(text.length).toBeLessThan(MAX_RESPONSE_CHARS);
+    expect(json.response_overflow).toBeUndefined();
+    const voice = (json.runtime as Json).voice as Json;
+    expect(voice.verbal_identity_truncated).toBe(false);
+    expect(voice.verbal_identity).toContain("Last line of the verbal identity");
+    expect(((json.runtime as Json).taste_guidance as Json).guidance as unknown[]).toHaveLength(12);
+  });
+
+  it("holds every field at its cap, taste guidance at its maximum, under 50,000 characters", async () => {
+    const long = (seed: string, n: number) => `${seed} `.repeat(Math.ceil(n / (seed.length + 1))).slice(0, n);
+    const maximal = tasteProjection(
+      40,
+      (i) => ({
+        id: `taste-${i}-${long("id", 400)}`,
+        directive: long(`Directive ${i} with "quotes" and \\ backslashes`, 4000),
+        polarity: "use",
+        reason: long(`Reason ${i}`, 4000),
+        scope: {
+          artifactKind: long("kind", 400),
+          patternRef: long("pattern", 400),
+          surfaces: Array.from({ length: 40 }, (_, j) => long(`surface-${j}`, 400)),
+        },
+        provenance: long("provenance", 2000),
+        reviewedBy: "brand-admin",
+        reviewedAt: long("2026-11-20", 400),
+        canonicalMutation: false,
+      }),
+      {
+        tasteRevision: long("rev", 2000),
+        updatedAt: long("2026-11-20", 2000),
+        boundary: long("boundary", 20_000),
+      },
+    );
+    const instance = buildRealShapeBrandInstance();
+    instance.verbalIdentity = long('Voice rule with "quotes"\n', 60_000);
+    instance.perspective = long("Perspective sentence.\n", 20_000);
+    instance.brandPhrases = Array.from({ length: 60 }, (_, i) => ({
+      phrase: long(`Phrase ${i}`, 1000),
+      usage: long("usage", 1000),
+      deploy_verbatim: true,
+    }));
+    const pkg = { ...buildRealShapePackage(), brandInstance: instance, runtime: instance };
+    for (const scopes of [["read"], ["read", "capture"]] as const) {
+      const { client } = await connectClient(
+        buildContext(pkg, {
+          auth: buildAuth({ scopes: [...scopes] }),
+          loadTasteGuidance: async () => maximal,
+        }),
+      );
+      const { text, json } = await callRaw(client, "voice");
+      expect(text.length, scopes.join("+")).toBeLessThan(MAX_RESPONSE_CHARS);
+      expect(json.response_overflow).toBeUndefined();
+      const runtime = json.runtime as Json;
+      expect((runtime.taste_guidance as Json).guidance as unknown[]).toHaveLength(12);
+      const voice = runtime.voice as Json;
+      expect(voice.verbal_identity_truncated).toBe(true);
+      // The fit ran: the verbal identity was cut below its own bound, and the
+      // original length is reported so the agent knows the text is partial.
+      expect(voice.verbal_identity_chars).toBe((instance.verbalIdentity as string).trim().length);
+      expect((voice.verbal_identity as string).length).toBeLessThan(VOICE_VERBAL_IDENTITY_MAX_CHARS - 1);
+      expect((voice.brand_phrases as unknown[]).length).toBeGreaterThan(0);
+    }
   });
 });
 

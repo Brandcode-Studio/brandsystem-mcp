@@ -18,7 +18,9 @@
  *     Raw upstream sections (libraryAssets, brandGraph, brandKnowledgeCorpus,
  *     assetManifest, layout specs) are never passed through.
  *   - `full` is held under FULL_RUNTIME_MAX_CHARS by shrinking the strategy
- *     summaries, so it can never trip the response-overflow elision.
+ *     summaries, so it can never trip the response-overflow elision. It
+ *     carries a compact voice; `voice` carries the whole verbal identity and
+ *     perspective under their own voice-only bounds.
  *
  * Brand content here is Studio-governed (not caller-authored), so it is
  * length-capped but not fenced. Caller-authored Taste Guidance is fenced in
@@ -37,8 +39,37 @@ export type RuntimeSlice = "full" | "visual" | "voice" | "minimal";
 export const FULL_RUNTIME_MAX_CHARS = 30_000;
 
 
+/**
+ * Voice-only bounds for the `voice` slice: the whole verbal identity and
+ * perspective, not a summary. Production-scale verbal identities measure
+ * ~22k characters (served perspectives up to ~4k), so these leave headroom
+ * while the `voice` response stays under the 50k-char response cap.
+ */
+export const VOICE_VERBAL_IDENTITY_MAX_CHARS = 24_000;
+export const VOICE_PERSPECTIVE_MAX_CHARS = 6_000;
+
+/**
+ * Upper bound for the `voice` runtime value including taste guidance and the
+ * taste workflow, leaving room for metadata under the 50k response cap. Only
+ * a brand at every cap at once (verbal identity, perspective, phrases, and
+ * taste guidance) reaches it; fitVoiceSlice then shortens the verbal
+ * identity, then the perspective, and flags the cut.
+ */
+export const VOICE_RUNTIME_MAX_CHARS = 46_000;
+
+/** Compact voice carried by `full`, which points to `voice` for the whole text. */
 const VERBAL_IDENTITY_LIMIT = 1500;
 const PERSPECTIVE_LIMIT = 900;
+
+const VOICE_SLICE_LIMITS = {
+  verbalIdentity: VOICE_VERBAL_IDENTITY_MAX_CHARS,
+  perspective: VOICE_PERSPECTIVE_MAX_CHARS,
+} as const;
+const FULL_SLICE_VOICE_LIMITS = {
+  verbalIdentity: VERBAL_IDENTITY_LIMIT,
+  perspective: PERSPECTIVE_LIMIT,
+} as const;
+type VoiceLimits = { verbalIdentity: number; perspective: number };
 const LABEL_LIMIT = 120;
 const GIST_LIMIT = 160;
 const VALUE_LIMIT = 64;
@@ -234,7 +265,8 @@ function normalizeBrandInstance(pkg: Rec, instance: Rec): Rec {
     sessions_completed: 0,
     identity: pickIdentity(tokens, fonts, asArray(instance.assets)),
     visual: pickVisual(instance, tokens),
-    voice: pickVoice(instance),
+    voice: pickVoice(instance, VOICE_SLICE_LIMITS),
+    voice_compact: pickVoice(instance, FULL_SLICE_VOICE_LIMITS),
     strategy_source: {
       narratives: asArray(instance.narratives),
       application_rules: asArray(instance.applicationRules),
@@ -386,9 +418,9 @@ function pickVisual(instance: Rec, tokens: Rec): Rec | null {
   return Object.keys(visual).length > 0 ? visual : null;
 }
 
-function pickVoice(instance: Rec): Rec | null {
-  const verbalIdentity = capProse(instance.verbalIdentity, VERBAL_IDENTITY_LIMIT);
-  const perspective = capProse(instance.perspective, PERSPECTIVE_LIMIT);
+function pickVoice(instance: Rec, limits: VoiceLimits): Rec | null {
+  const verbalIdentity = capProse(instance.verbalIdentity, limits.verbalIdentity);
+  const perspective = capProse(instance.perspective, limits.perspective);
   const phrasesRaw = asArray(instance.brandPhrases);
   const brandPhrases = phrasesRaw
     .filter(isRecord)
@@ -405,9 +437,15 @@ function pickVoice(instance: Rec): Rec | null {
   if (!verbalIdentity && !perspective && brandPhrases.length === 0) return null;
   const rawLength =
     typeof instance.verbalIdentity === "string" ? instance.verbalIdentity.trim().length : 0;
+  const perspectiveLength =
+    typeof instance.perspective === "string" ? instance.perspective.trim().length : 0;
   return {
     verbal_identity: verbalIdentity,
-    verbal_identity_truncated: rawLength > VERBAL_IDENTITY_LIMIT,
+    verbal_identity_truncated: rawLength > limits.verbalIdentity,
+    ...(rawLength > limits.verbalIdentity ? { verbal_identity_chars: rawLength } : {}),
+    ...(perspectiveLength > limits.perspective
+      ? { perspective_truncated: true, perspective_chars: perspectiveLength }
+      : {}),
     perspective,
     brand_phrases: brandPhrases,
     brand_phrase_total: phrasesRaw.length,
@@ -492,7 +530,7 @@ function moreSection(runtime: Rec, slice: RuntimeSlice): Rec {
       full_context: "brand_runtime slice='full'",
       ...(slice === "voice"
         ? {
-            doctrine: "brand_search mode='doctrine_retrieval' (full verbal identity, narratives)",
+            doctrine: "brand_search mode='doctrine_retrieval' (narratives, key messages, application-rule guidance)",
             evidence: "brand_search mode='evidence_retrieval' (proof points, stats)",
           }
         : {
@@ -502,6 +540,11 @@ function moreSection(runtime: Rec, slice: RuntimeSlice): Rec {
     };
   }
   const retrieve: Rec[] = [
+    {
+      need: "Whole verbal identity and perspective",
+      tool: "brand_runtime",
+      args: { slice: "voice" },
+    },
     {
       need: "Full narrative text, key messages, application-rule guidance",
       tool: "brand_search",
@@ -534,6 +577,11 @@ function moreSection(runtime: Rec, slice: RuntimeSlice): Rec {
         typeof omitted.verbal_identity_chars === "number" &&
         omitted.verbal_identity_chars > VERBAL_IDENTITY_LIMIT
           ? omitted.verbal_identity_chars
+          : null,
+      verbal_identity_retrieve_with:
+        typeof omitted.verbal_identity_chars === "number" &&
+        omitted.verbal_identity_chars > VERBAL_IDENTITY_LIMIT
+          ? "brand_runtime slice='voice'"
           : null,
     } as Rec),
   } as Rec);
@@ -613,7 +661,7 @@ export function sliceHostedRuntime(runtime: Rec, slice: RuntimeSlice): Rec {
     sessions_completed: runtime.sessions_completed,
     identity,
     visual: runtime.visual ?? null,
-    voice: runtime.voice ?? null,
+    voice: runtime.voice_compact ?? runtime.voice ?? null,
     strategy: strategySource ? summarizeStrategy(strategySource, caps) : (runtime.strategy ?? null),
     more: moreSection(runtime, slice),
   });
@@ -645,6 +693,31 @@ export function sliceHostedRuntime(runtime: Rec, slice: RuntimeSlice): Rec {
     };
   }
   return out;
+}
+
+/**
+ * Hold a composed `voice` slice (voice + taste guidance + workflow) under
+ * `maxChars`. Only a brand at every cap at once gets here: the verbal
+ * identity is shortened first, then the perspective, and each cut is flagged
+ * with the original length so the agent knows the text is partial.
+ */
+export function fitVoiceSlice(slice: Rec, maxChars = VOICE_RUNTIME_MAX_CHARS): Rec {
+  let size = JSON.stringify(slice).length;
+  if (size <= maxChars || !isRecord(slice.voice)) return slice;
+  const voice: Rec = { ...slice.voice };
+  for (const [key, flag] of [
+    ["verbal_identity", "verbal_identity_truncated"],
+    ["perspective", "perspective_truncated"],
+  ] as const) {
+    const text = voice[key];
+    if (typeof text !== "string" || size <= maxChars) continue;
+    const target = JSON.stringify(text).length - (size - maxChars) - 16;
+    voice[key] = target > 64 ? fitJsonString(text, target).text : null;
+    voice[flag] = true;
+    voice[`${key}_chars`] ??= text.length;
+    size = JSON.stringify({ ...slice, voice }).length;
+  }
+  return { ...slice, voice };
 }
 
 // ---------------------------------------------------------------------------

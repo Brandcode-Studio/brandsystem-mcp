@@ -51,6 +51,20 @@ export function evaluateRuntimeSlice(slice, payload) {
   if (!isContract && slice === "voice" && !isRecord(runtime.voice)) {
     return { ok: false, detail: "brand_runtime voice returned no voice section" };
   }
+  // The voice slice returns the whole verbal identity; a 1,500-char cut is
+  // the pre-2026-11 summary contract (an old deployment).
+  if (
+    !isContract &&
+    slice === "voice" &&
+    runtime.voice.verbal_identity_truncated === true &&
+    typeof runtime.voice.verbal_identity === "string" &&
+    runtime.voice.verbal_identity.length <= 1500
+  ) {
+    return {
+      ok: false,
+      detail: "brand_runtime voice returned a 1,500-char summary instead of the whole verbal identity",
+    };
+  }
   return {
     ok: true,
     detail: isContract

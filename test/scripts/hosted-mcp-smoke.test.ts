@@ -99,6 +99,20 @@ describe("hosted smoke brand_runtime slice checks", () => {
     expect(verdict.ok).toBe(false);
   });
 
+  it("fails a voice slice that still cuts the verbal identity to a summary", async () => {
+    const { evaluateRuntimeSlice } = await load();
+    const summary = evaluateRuntimeSlice("voice", {
+      runtime: { voice: { verbal_identity: "x".repeat(1500), verbal_identity_truncated: true } },
+    });
+    expect(summary.ok).toBe(false);
+    expect(summary.detail).toContain("summary");
+    expect(
+      evaluateRuntimeSlice("voice", {
+        runtime: { voice: { verbal_identity: "x".repeat(22000), verbal_identity_truncated: false } },
+      }).ok,
+    ).toBe(true);
+  });
+
   it("passes slices that carry identity and voice", async () => {
     const { evaluateRuntimeSlice } = await load();
     const runtime = {
