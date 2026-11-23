@@ -1,8 +1,14 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createHostedFetchHandler,
+  HEALTH_FUNCTION_PATH,
   publicUrl,
 } from "../../src/hosted/entry.js";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const BASE_ENV = {
   BRANDCODE_MCP_SERVICE_TOKEN: "svc-token",
@@ -173,5 +179,68 @@ describe("publicUrl", () => {
     expect(publicUrl("https://mcp.example/api/acme")).toBe("https://mcp.example/acme");
     expect(publicUrl("https://mcp.example/api/")).toBe("https://mcp.example/");
     expect(publicUrl("https://mcp.example/acme")).toBe("https://mcp.example/acme");
+  });
+
+  it("maps the health function path back to the public root", () => {
+    expect(publicUrl(`https://mcp.example${HEALTH_FUNCTION_PATH}`)).toBe(
+      "https://mcp.example/",
+    );
+    expect(publicUrl("https://mcp.example/api/_health/extra")).toBe(
+      "https://mcp.example/_health/extra",
+    );
+  });
+});
+
+describe("health check at / in production", () => {
+  type Rewrite = { source: string; destination: string };
+  const vercel = JSON.parse(
+    readFileSync(join(repoRoot, "vercel.json"), "utf8"),
+  ) as { rewrites: Rewrite[] };
+
+  it("rewrites the public root to the health function path", () => {
+    expect(vercel.rewrites).toContainEqual({
+      source: "/",
+      destination: HEALTH_FUNCTION_PATH,
+    });
+    // Brand slugs still route as before, and the health path is never a slug.
+    expect(vercel.rewrites).toContainEqual({
+      source: "/:slug([a-z0-9][a-z0-9-]*)",
+      destination: "/api/:slug",
+    });
+    expect(/^[a-z0-9][a-z0-9-]*$/.test("_health")).toBe(false);
+  });
+
+  it("answers the health payload without touching Brandcode Studio or naming config", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const handler = createHostedFetchHandler({
+        ...BASE_ENV,
+        BRANDCODE_MCP_ENV: "production",
+        VERCEL_ENV: "production",
+      });
+      const res = await handler(
+        new Request(`https://mcp.brandcode.studio${HEALTH_FUNCTION_PATH}`),
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      const text = await res.text();
+      expect(JSON.parse(text)).toEqual({
+        ok: true,
+        service: "brandcode-mcp",
+        environment: "production",
+      });
+      expect(text).not.toMatch(/token|BRANDCODE_MCP|ucs\.test|svc-token/i);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reports a misconfigured deployment as a generic 503 at the root", async () => {
+    const handler = createHostedFetchHandler({ BRANDCODE_MCP_ENV: "production" });
+    await expectGenericMisconfig(
+      await handler(new Request(`https://mcp.brandcode.studio${HEALTH_FUNCTION_PATH}`)),
+    );
   });
 });

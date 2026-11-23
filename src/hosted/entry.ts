@@ -41,10 +41,22 @@ export function misconfiguredResponse(): Response {
   );
 }
 
-/** Vercel rewrites /{slug} to /api/{slug}; restore the public shape. */
+/**
+ * vercel.json rewrites the public root (/) here so uptime probes reach the
+ * router's health check. "_health" can never be a brand slug (slugs start
+ * with a letter or digit).
+ */
+export const HEALTH_FUNCTION_PATH = "/api/_health";
+
+/**
+ * Vercel rewrites /{slug} to /api/{slug} and / to /api/_health; restore the
+ * public shape.
+ */
 export function publicUrl(originalUrl: string): string {
   const url = new URL(originalUrl);
-  if (url.pathname.startsWith("/api/")) {
+  if (url.pathname === HEALTH_FUNCTION_PATH) {
+    url.pathname = "/";
+  } else if (url.pathname.startsWith("/api/")) {
     url.pathname = url.pathname.replace(/^\/api/, "") || "/";
   }
   return url.toString();
