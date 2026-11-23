@@ -19,7 +19,6 @@ import type { TasteGuidanceProjection } from "../../connectors/brandcode/taste-g
 import {
   normalizeRuntimeContractFromPackage,
   RuntimeContractValidationError,
-  sliceRuntimeContract,
 } from "../../connectors/brandcode/runtime-contract/index.js";
 import { enforceToolScope } from "../scope.js";
 import {
@@ -31,6 +30,7 @@ import {
   extractHostedRuntime,
   fitVoiceSlice,
   shapeRulesSection,
+  shapeRuntimeContract,
   sliceHostedRuntime,
   type RulesSelector,
 } from "../runtime-shape.js";
@@ -382,7 +382,7 @@ export function registerRuntime(
 
       const composed = {
         ...(contractIngress
-          ? sliceRuntimeContract(contractIngress.runtime, parsed.data.slice)
+          ? shapeRuntimeContract(contractIngress.runtime, parsed.data.slice)
           : sliceHostedRuntime(runtime!, parsed.data.slice)),
         ...(parsed.data.slice === "full" || parsed.data.slice === "voice"
           ? {
