@@ -124,3 +124,47 @@ describe("hosted taste routes (service-token only UCS routes)", () => {
     ).rejects.toMatchObject({ name: "BrandcodeClientError", status: 404 });
   });
 });
+
+describe("hosted taste capture refusals", () => {
+  it("returns a 400 refusal body as a refusal, not a transport error", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        { ok: false, code: "missing_reason", message: "Say what worked or failed." },
+        400,
+      ),
+    );
+    await expect(
+      postTasteCapture(BASE, "acme", "write-token", {
+        candidateRef: "variant-1",
+        verdict: "generic",
+        attributeReason: "meh",
+        surface: "chat",
+      }),
+    ).resolves.toEqual({
+      ok: false,
+      code: "missing_reason",
+      error: undefined,
+      message: "Say what worked or failed.",
+    });
+  });
+
+  it("still throws for a 400 that is not a refusal body, and for 401 and 500", async () => {
+    for (const [body, status] of [
+      ["not json", 400],
+      [{ ok: false, code: "x" }, 401],
+      [{ ok: false, code: "sink_failed" }, 500],
+    ] as const) {
+      fetchMock.mockResolvedValueOnce(
+        new Response(typeof body === "string" ? body : JSON.stringify(body), { status }),
+      );
+      await expect(
+        postTasteCapture(BASE, "acme", "write-token", {
+          candidateRef: "variant-1",
+          verdict: "generic",
+          attributeReason: "meh",
+          surface: "chat",
+        }),
+      ).rejects.toMatchObject({ name: "BrandcodeClientError", status });
+    }
+  });
+});

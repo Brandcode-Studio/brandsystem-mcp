@@ -27,6 +27,28 @@ export function hostedRuntimeRouteUrl(
   return `${baseUrl}/api/brand/hosted/${encodeURIComponent(slug)}/runtime/${route}`;
 }
 
+function parseRefusal(
+  text: string,
+): { ok: false; code?: string; error?: string; message?: string } | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const record = body as Record<string, unknown>;
+  if (record.ok !== false) return null;
+  const pick = (key: string) =>
+    typeof record[key] === "string" ? (record[key] as string) : undefined;
+  return {
+    ok: false,
+    code: pick("code"),
+    error: pick("error"),
+    message: pick("message"),
+  };
+}
+
 async function postJson<T>(
   url: string,
   authToken: string,
@@ -48,6 +70,13 @@ async function postJson<T>(
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
+    // UCS answers a refused capture (missing_reason, invalid_verdict, ...)
+    // with 400 and { ok: false, code, message }. Hand that back as the
+    // refusal it is, so the caller can say what to fix.
+    if (res.status === 400) {
+      const refusal = parseRefusal(text);
+      if (refusal) return refusal as T;
+    }
     throw new BrandcodeClientError(
       `Brandcode capture API ${res.status}: ${res.statusText}`,
       res.status,
