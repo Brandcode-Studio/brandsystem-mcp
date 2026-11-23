@@ -20,6 +20,7 @@ export type BrandKnowledgeSourceKind =
   | "narrative"
   | "proof_point"
   | "application_rule"
+  | "positioning_perspective"
   | "brand_phrase"
   | "stat"
   | "asset_metadata"

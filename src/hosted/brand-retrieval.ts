@@ -118,9 +118,9 @@ function queryModeSourceKinds(
 ): BrandKnowledgeSourceKind[] | null {
   switch (mode) {
     case "fact_lookup":
-      return ["graph_overview", "graph_node_summary", "proof_point", "stat", "application_rule"];
+      return ["graph_overview", "graph_node_summary", "proof_point", "stat", "application_rule", "positioning_perspective"];
     case "doctrine_retrieval":
-      return ["graph_overview", "graph_node_summary", "narrative", "brand_phrase", "application_rule"];
+      return ["graph_overview", "graph_node_summary", "narrative", "brand_phrase", "application_rule", "positioning_perspective"];
     case "asset_retrieval":
       return ["asset_metadata", "graph_node_summary"];
     case "evidence_retrieval":
@@ -253,6 +253,19 @@ export function queryBrandKnowledgeCorpus(input: {
     ? new Set(getKnowledgeSourceKindsForTransportProfile(transportProfile))
     : null;
   const minConfidence = input.query.minConfidence ?? null;
+  // The manifest arrives over the wire: a sparse one degrades to empty lists
+  // instead of throwing (UCS always sends all three).
+  const sourceCoverage = Array.isArray(input.manifest?.sourceCoverage)
+    ? input.manifest.sourceCoverage.filter(
+        (entry) => !!entry && typeof entry === "object",
+      )
+    : [];
+  const knownBlindSpots = Array.isArray(input.manifest?.knownBlindSpots)
+    ? input.manifest.knownBlindSpots
+    : [];
+  const manifestWarnings = Array.isArray(input.manifest?.warnings)
+    ? input.manifest.warnings
+    : [];
 
   const scopedDocuments = input.corpus.documents.filter((document) => {
     if (transportAllowedKinds && !transportAllowedKinds.has(document.sourceKind)) return false;
@@ -273,7 +286,7 @@ export function queryBrandKnowledgeCorpus(input: {
     : [];
   const unavailableSourceClasses =
     allowedClasses && input.manifest
-      ? input.manifest.sourceCoverage
+      ? sourceCoverage
           .filter(
             (entry) =>
               allowedClasses.has(entry.sourceClass) &&
@@ -283,7 +296,7 @@ export function queryBrandKnowledgeCorpus(input: {
           .map((entry) => entry.sourceClass)
       : [];
   const warnings = uniqueStrings([
-    ...(input.manifest?.warnings ?? []),
+    ...manifestWarnings,
     ...(transportExcludedKinds.length > 0 && transportProfile
       ? [`Transport profile ${transportProfile} excludes requested source kinds: ${transportExcludedKinds.join(", ")}.`]
       : []),
@@ -291,9 +304,7 @@ export function queryBrandKnowledgeCorpus(input: {
       ? [`Requested source classes are not fully indexed: ${unavailableSourceClasses.join(", ")}.`]
       : []),
     ...(hits.length === 0 ? ["No retrieval hits matched the current query scope."] : []),
-    ...(mode === "coverage_discovery" || hits.length === 0
-      ? (input.manifest?.knownBlindSpots ?? [])
-      : []),
+    ...(mode === "coverage_discovery" || hits.length === 0 ? knownBlindSpots : []),
   ]);
 
   const confidenceSummary = zeroConfidenceBreakdown();
@@ -316,13 +327,12 @@ export function queryBrandKnowledgeCorpus(input: {
     },
     hits,
     confidenceSummary,
-    blindSpots: input.manifest?.knownBlindSpots ?? [],
+    blindSpots: knownBlindSpots,
     warnings,
-    coverage:
-      input.manifest?.sourceCoverage.map((entry) => ({
-        sourceClass: entry.sourceClass,
-        status: entry.status,
-        documentCount: entry.documentCount,
-      })) ?? [],
+    coverage: sourceCoverage.map((entry) => ({
+      sourceClass: entry.sourceClass,
+      status: entry.status,
+      documentCount: entry.documentCount,
+    })),
   };
 }
