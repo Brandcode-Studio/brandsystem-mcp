@@ -25,7 +25,7 @@ The hosted MCP registers exactly these 8 tools in v1:
 
 | Tool | Scope | Write behavior |
 | --- | --- | --- |
-| `brand_runtime` | Fetch governed runtime slices: `full`, `visual`, `voice`, `minimal`. | Read-only |
+| `brand_runtime` | Fetch governed runtime slices: `full`, `visual`, `voice`, `minimal`, and `rules` (one section of the brand's compiled working rules per call, chosen with a closed `section` selector). | Read-only |
 | `brand_search` | Query narratives, proof points, application rules, and governed brand knowledge with provenance. | Read-only |
 | `brand_check` | Validate draft text, color, font, and CSS against live governance. Mirrors the `@brandsystem/mcp` signature. | Read-only |
 | `brand_status` | Return connection metadata, freshness, rate-limit state, and available scopes. | Read-only |
@@ -33,6 +33,8 @@ The hosted MCP registers exactly these 8 tools in v1:
 | `get_brand_asset` | Fetch specific package-safe asset delivery references and metadata. | Read-only |
 | `brand_feedback` | Append an observation or proposal to the governance review queue without mutating canon. | Append-only |
 | `brand_history` | Return recent MCP runs scoped by API key and brand permissions. | Read-only |
+
+Addendum, runtime rules slice (2026-11-23): `brand_runtime` takes `slice: "rules"` with a closed `section` selector (`index`, `workstreams`, `workstream`, `taste-codes`, `anti-patterns`, `application-rules`, `memory-index`, `memory`) and optional `id` and `part` strings that are length-capped and pattern-checked. Each call returns one section, held under the response cap. This is a slice of an existing tool under the existing `read` scope, not a new tool: the registered hosted surface does not grow, and the registration lock test still pins the tool count.
 
 Rejected for v1:
 

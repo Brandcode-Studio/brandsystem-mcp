@@ -30,6 +30,7 @@ export function evaluateRuntimeSlice(slice, payload) {
       detail: `brand_runtime ${slice} runtime was elided by the response cap`,
     };
   }
+  if (slice === "rules") return evaluateRulesSection(payload);
   const runtime = payload.runtime;
   if (!isRecord(runtime)) {
     return { ok: false, detail: `brand_runtime ${slice} returned no runtime` };
@@ -57,5 +58,36 @@ export function evaluateRuntimeSlice(slice, payload) {
       : slice === "voice"
         ? "brand_runtime voice returned a voice section"
         : `brand_runtime ${slice} returned identity (${colorCount(runtime)} colors)`,
+  };
+}
+
+/**
+ * Evaluate one brand_runtime slice='rules' response. A section the brand
+ * lacks is a valid answer ("not available for this brand"); an error, a
+ * missing runtime, or an available section with neither content nor a part
+ * list is not.
+ */
+function evaluateRulesSection(payload) {
+  if (typeof payload.error === "string") {
+    return { ok: false, detail: `brand_runtime rules returned ${payload.error}` };
+  }
+  const runtime = payload.runtime;
+  if (!isRecord(runtime) || runtime.slice_type !== "rules") {
+    return { ok: false, detail: "brand_runtime rules returned no rules section" };
+  }
+  const section = typeof runtime.section === "string" ? runtime.section : "?";
+  if (runtime.available === false) {
+    return { ok: true, detail: `brand_runtime rules '${section}' is not available for this brand` };
+  }
+  const hasContent =
+    typeof runtime.content === "string"
+      ? runtime.content.length > 0
+      : Array.isArray(runtime.content) || isRecord(runtime.content);
+  if (!hasContent && !(runtime.too_large === true && Array.isArray(runtime.parts))) {
+    return { ok: false, detail: `brand_runtime rules '${section}' returned no content` };
+  }
+  return {
+    ok: true,
+    detail: `brand_runtime rules '${section}' returned ${runtime.too_large === true ? "a part list" : "content"}`,
   };
 }

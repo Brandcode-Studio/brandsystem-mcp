@@ -110,6 +110,29 @@ describe("hosted smoke brand_runtime slice checks", () => {
     }
   });
 
+  it("checks the rules slice: content or a part list passes, errors fail, absent sections pass", async () => {
+    const { evaluateRuntimeSlice } = await load();
+    expect(
+      evaluateRuntimeSlice("rules", {
+        runtime: { slice_type: "rules", section: "index", available: true, content: { workstreams: [] } },
+      }).ok,
+    ).toBe(true);
+    expect(
+      evaluateRuntimeSlice("rules", {
+        runtime: { slice_type: "rules", section: "workstream", available: true, too_large: true, parts: [] },
+      }).ok,
+    ).toBe(true);
+    const absent = evaluateRuntimeSlice("rules", {
+      runtime: { slice_type: "rules", section: "anti-patterns", available: false },
+    });
+    expect(absent.ok).toBe(true);
+    expect(absent.detail).toContain("not available");
+    expect(evaluateRuntimeSlice("rules", { error: "ucs_auth" }).ok).toBe(false);
+    expect(
+      evaluateRuntimeSlice("rules", { runtime: { slice_type: "rules", section: "taste-codes", available: true } }).ok,
+    ).toBe(false);
+  });
+
   it("accepts a UCS runtime contract without legacy identity keys", async () => {
     const { evaluateRuntimeSlice } = await load();
     const verdict = evaluateRuntimeSlice("visual", {

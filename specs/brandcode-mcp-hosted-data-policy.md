@@ -85,6 +85,32 @@ Public launch blocker:
   format, support SLA, and any legal/subprocessor wording for history are not
   approved for launch copy yet.
 
+## Runtime Rules Slice
+
+`brand_runtime` with `slice: "rules"` returns one section of the authorized
+brand's compiled working rules per call: an index, the visual workstream
+rules, taste codes, anti-patterns, application rules, and the brand's taste
+memories. It sits under the existing `read` scope; it is not a new hosted
+tool.
+
+- The hosted MCP reads each section from Brandcode Studio's hosted rules route
+  with the same service credential it uses for the brand package pull. Studio
+  answers only from the brand's compiled runtime folder, never from source,
+  workflow, or export files.
+- The section selector is a closed list. Workstream ids, memory ids, and parts
+  are length-capped and pattern-checked before any upstream request; the MCP
+  never uses them as paths.
+- Every answer is held under the response cap. Governed rule text keeps its
+  line structure with control and format characters removed. Memory bodies and
+  memory names and descriptions are reviewer-authored and can quote client
+  feedback, so they are flattened, URL-redacted, and quoted as data, with an
+  explicit data-not-instructions notice on the response.
+- Working rules, including quoted reviewer feedback, are confidential brand
+  data. Read keys for a brand that has working rules stay with the brand
+  operator's internal team.
+- A section the brand does not have answers "not available for this brand"
+  rather than an error.
+
 ## Asset Custody Policy
 
 Hosted asset tools may return package-safe metadata and package-safe delivery
