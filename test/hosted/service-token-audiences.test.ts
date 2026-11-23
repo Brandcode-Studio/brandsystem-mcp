@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KeyValidationCache } from "../../src/hosted/auth.js";
+import { createHostedFetchHandler } from "../../src/hosted/entry.js";
 import { fetchHostedAgentHistory } from "../../src/hosted/history-fetcher.js";
 import { handleHostedRequest, type RouterOptions } from "../../src/hosted/router.js";
 
@@ -316,6 +317,55 @@ describe("hosted service-token audiences", () => {
     expect(new Set(calls.map((call) => call.bearer))).toEqual(
       new Set(["legacy-token-0123456789"]),
     );
+  });
+});
+
+describe("service tokens through the deployment entry", () => {
+  const ENTRY_URL = "https://mcp.staging.brandcode.studio/api/acme";
+  const READ = "read-token-0123456789";
+  const WRITE = "write-token-0123456789";
+  const LEGACY = "legacy-token-0123456789";
+
+  function entry(env: Record<string, string>): Invoke {
+    return createHostedFetchHandler(
+      {
+        BRANDCODE_MCP_ENV: "staging",
+        UCS_API_BASE_URL: "https://ucs.test",
+        ...env,
+      },
+      { rateLimit: false, validationCache: new KeyValidationCache() },
+    );
+  }
+
+  it("maps BRANDCODE_MCP_READ/WRITE_SERVICE_TOKEN to the read and write calls", async () => {
+    await exerciseEveryUcsCall(
+      entry({
+        BRANDCODE_MCP_READ_SERVICE_TOKEN: READ,
+        BRANDCODE_MCP_WRITE_SERVICE_TOKEN: WRITE,
+      }),
+      ENTRY_URL,
+    );
+    expect(calls.every((call) => call.url.startsWith("https://ucs.test/"))).toBe(true);
+    expectAudiences(READ, WRITE);
+  });
+
+  it("fills a missing dedicated token from BRANDCODE_MCP_SERVICE_TOKEN", async () => {
+    await exerciseEveryUcsCall(
+      entry({
+        BRANDCODE_MCP_SERVICE_TOKEN: LEGACY,
+        BRANDCODE_MCP_WRITE_SERVICE_TOKEN: WRITE,
+      }),
+      ENTRY_URL,
+    );
+    expectAudiences(LEGACY, WRITE);
+  });
+
+  it("sends the single token everywhere when only it is set", async () => {
+    await exerciseEveryUcsCall(
+      entry({ BRANDCODE_MCP_SERVICE_TOKEN: LEGACY }),
+      ENTRY_URL,
+    );
+    expectAudiences(LEGACY, LEGACY);
   });
 });
 
