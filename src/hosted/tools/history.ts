@@ -301,6 +301,7 @@ export function registerHistory(server: McpServer, context: HostedBrandContext) 
         body = await fetchHostedAgentHistory({
           ucsBaseUrl: context.ucsBaseUrl,
           ucsServiceToken: context.ucsServiceToken,
+          ucsReadServiceToken: context.ucsReadServiceToken,
           slug: context.slug,
           limit: params.limit,
           cursor: params.cursor,

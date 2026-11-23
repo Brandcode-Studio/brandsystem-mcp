@@ -109,35 +109,128 @@ afterEach(() => {
   else process.env.BRANDCODE_MCP_TEST_KEYS = originalTestKeys;
 });
 
-async function callTool(
-  options: RouterOptions,
-  name: string,
-  args: Record<string, unknown>,
+type Invoke = (request: Request) => Promise<Response>;
+
+function viaRouter(options: RouterOptions): Invoke {
+  return (request) => handleHostedRequest(request, options);
+}
+
+async function rpc(
+  invoke: Invoke,
+  method: string,
+  params: Record<string, unknown>,
+  url = "https://mcp.example/acme",
 ): Promise<Record<string, unknown>> {
-  const res = await handleHostedRequest(
-    new Request("https://mcp.example/acme", {
+  const res = await invoke(
+    new Request(url, {
       method: "POST",
       headers: {
         authorization: `Bearer ${KEY}`,
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
       },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name, arguments: args },
-      }),
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     }),
-    options,
   );
   expect(res.status).toBe(200);
   // Telemetry POSTs are fire-and-forget; let them dispatch.
   await new Promise((resolve) => setTimeout(resolve, 10));
-  const body = (await res.json()) as {
-    result: { content: Array<{ text: string }> };
+  return ((await res.json()) as { result: Record<string, unknown> }).result;
+}
+
+async function callToolVia(
+  invoke: Invoke,
+  name: string,
+  args: Record<string, unknown>,
+  url?: string,
+): Promise<Record<string, unknown>> {
+  const result = (await rpc(invoke, "tools/call", { name, arguments: args }, url)) as {
+    content: Array<{ text: string }>;
   };
-  return JSON.parse(body.result.content[0].text) as Record<string, unknown>;
+  return JSON.parse(result.content[0].text) as Record<string, unknown>;
+}
+
+function callTool(
+  options: RouterOptions,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  return callToolVia(viaRouter(options), name, args);
+}
+
+/** Every slice brand_runtime advertises, so a new slice is covered here. */
+async function runtimeSlices(invoke: Invoke, url?: string): Promise<string[]> {
+  const result = (await rpc(invoke, "tools/list", {}, url)) as {
+    tools: Array<{
+      name: string;
+      inputSchema: { properties: { slice?: { enum?: string[] } } };
+    }>;
+  };
+  const runtime = result.tools.find((tool) => tool.name === "brand_runtime");
+  const slices = runtime?.inputSchema.properties.slice?.enum ?? [];
+  expect(slices).toContain("full");
+  return slices;
+}
+
+/**
+ * Run every hosted tool that reaches Brandcode Studio on its own (each
+ * brand_runtime slice, brand_history, brand_feedback, capture_taste).
+ */
+async function exerciseEveryUcsCall(invoke: Invoke, url?: string) {
+  for (const slice of await runtimeSlices(invoke, url)) {
+    await callToolVia(invoke, "brand_runtime", { slice }, url);
+  }
+  await callToolVia(invoke, "brand_history", { limit: 5 }, url);
+  await callToolVia(
+    invoke,
+    "brand_feedback",
+    { kind: "observation", summary: "The voice slice read clearly." },
+    url,
+  );
+  const captured = await callToolVia(
+    invoke,
+    "capture_taste",
+    {
+      candidate_ref: "variant-1",
+      verdict: "distinctive",
+      attribute_reason: "The crop and caption read as ours.",
+    },
+    url,
+  );
+  expect(captured).toMatchObject({ captured: true, routed: "queued" });
+}
+
+function isWriteCall(call: Recorded): boolean {
+  const path = new URL(call.url).pathname;
+  return (
+    call.method === "POST" &&
+    (path.endsWith("/runtime/taste-capture") ||
+      path.endsWith("/runtime/intelligence-capture") ||
+      path.endsWith("/agent/history"))
+  );
+}
+
+/** Each call carries its audience's token, and every kind of call happened. */
+function expectAudiences(read: string, write: string) {
+  for (const call of calls) {
+    const path = new URL(call.url).pathname;
+    expect(call.bearer, `${call.method} ${path}`).toBe(
+      isWriteCall(call) ? write : read,
+    );
+  }
+  const seen = new Set(
+    calls.map((call) => `${call.method} ${new URL(call.url).pathname}`),
+  );
+  for (const expected of [
+    "POST /api/brandcode-mcp/keys/validate",
+    "GET /api/brand/hosted/acme/pull",
+    "GET /api/brand/hosted/acme/runtime/taste-guidance",
+    "GET /api/brand/hosted/acme/agent/history",
+    "POST /api/brand/hosted/acme/agent/history",
+    "POST /api/brand/hosted/acme/runtime/taste-capture",
+  ]) {
+    expect(seen, expected).toContain(expected);
+  }
 }
 
 function baseOptions(tokens: Partial<RouterOptions>): RouterOptions {
@@ -198,15 +291,18 @@ describe("hosted service-token audiences", () => {
     ).toEqual([split.ucsWriteServiceToken]);
     for (const call of calls) {
       const path = new URL(call.url).pathname;
-      const isWrite =
-        call.method === "POST" &&
-        (path.endsWith("/runtime/taste-capture") ||
-          path.endsWith("/runtime/intelligence-capture") ||
-          path.endsWith("/agent/history"));
       expect(call.bearer, `${call.method} ${path}`).toBe(
-        isWrite ? split.ucsWriteServiceToken : split.ucsReadServiceToken,
+        isWriteCall(call) ? split.ucsWriteServiceToken : split.ucsReadServiceToken,
       );
     }
+  });
+
+  it("sends the read token on every read across the tools, brand_history included", async () => {
+    await exerciseEveryUcsCall(viaRouter(baseOptions(split)));
+    expect(bearerFor("/api/brand/hosted/acme/agent/history", "GET")).toEqual([
+      split.ucsReadServiceToken,
+    ]);
+    expectAudiences(split.ucsReadServiceToken, split.ucsWriteServiceToken);
   });
 
   it("sends the single token everywhere when no dedicated tokens are set", async () => {

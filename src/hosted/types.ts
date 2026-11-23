@@ -36,8 +36,10 @@ export interface HostedBrandContext {
    */
   ucsServiceToken: string;
   /**
-   * Read-audience service token for hosted→UCS reads made by tools (history
-   * GET). Absent means one token serves both audiences: use ucsServiceToken.
+   * Read-audience service token. Every hosted→UCS read a tool makes (history
+   * GET, any new GET) sends `ucsReadServiceToken ?? ucsServiceToken`; Studio
+   * refuses the write token on reads once the tokens are split. Absent means
+   * one token serves both audiences.
    */
   ucsReadServiceToken?: string;
   /** Rate-limit posture observed at the hosted HTTP boundary. */
