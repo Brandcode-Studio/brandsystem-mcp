@@ -147,6 +147,24 @@ describe("hosted smoke brand_runtime slice checks", () => {
     ).toBe(false);
   });
 
+  it("fails a missing rules section or route when the smoke brand is known to have rules", async () => {
+    const { evaluateRuntimeSlice } = await load();
+    const absent = { runtime: { slice_type: "rules", section: "index", available: false } };
+    expect(evaluateRuntimeSlice("rules", absent).ok).toBe(true);
+    const required = evaluateRuntimeSlice("rules", absent, { requireRules: true });
+    expect(required.ok).toBe(false);
+    expect(required.detail).toContain("not available");
+    expect(
+      evaluateRuntimeSlice(
+        "rules",
+        { runtime: { slice_type: "rules", section: "index", available: true, content: { workstreamIds: [] } } },
+        { requireRules: true },
+      ).ok,
+    ).toBe(true);
+    // A Studio without the rules route answers an error, never "not available".
+    expect(evaluateRuntimeSlice("rules", { error: "rules_route_unavailable" }).ok).toBe(false);
+  });
+
   it("accepts a UCS runtime contract without legacy identity keys", async () => {
     const { evaluateRuntimeSlice } = await load();
     const verdict = evaluateRuntimeSlice("visual", {

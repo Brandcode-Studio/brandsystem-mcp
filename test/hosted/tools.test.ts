@@ -1238,6 +1238,11 @@ describe("brand_search corpus retrieval (hosted)", () => {
 });
 
 describe("brand_search positioning perspective and upstream list caps (hosted)", () => {
+  // Hosted telemetry POSTs every tool call: keep these tests off the network.
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+  });
+
   function corpusPackage(
     documents: Array<Record<string, unknown>>,
     manifest: Record<string, unknown> | null,

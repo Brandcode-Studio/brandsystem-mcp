@@ -51,13 +51,21 @@ export class RulesUpstreamError extends Error {
 
 export type HostedRulesResult =
   | { status: "ok"; body: Record<string, unknown> }
-  /** 404: the brand has no compiled rules, or lacks this section, id, or part. */
+  /**
+   * 404 answered by the rules route itself (a JSON body): the brand has no
+   * compiled rules, or lacks this section, id, or part.
+   */
   | { status: "not_found" }
   /** 400: UCS rejected the selector. */
   | { status: "rejected" };
 
 export interface FetchHostedRulesOptions {
   ucsBaseUrl: string;
+  /**
+   * The read-audience service token, the one the package pull sends. Studio's
+   * rules route accepts only the read audience once read and write tokens are
+   * split.
+   */
   ucsServiceToken: string;
   slug: string;
   section: RulesSection;
@@ -114,7 +122,26 @@ export async function fetchHostedRules(
     );
   }
 
-  if (response.status === 404) return { status: "not_found" };
+  if (response.status === 404) {
+    // The rules route answers its own 404s with a JSON error body. A 404 page
+    // that is not JSON means the route itself is missing (a Studio that does
+    // not serve rules yet, or a bad deploy), which is an upstream fault, not
+    // a brand without rules.
+    const text = await response.text().catch(() => "");
+    let parsed: unknown = null;
+    try {
+      parsed = text.length <= MAX_BODY_CHARS ? JSON.parse(text) : null;
+    } catch {
+      parsed = null;
+    }
+    if (isRecord(parsed)) return { status: "not_found" };
+    throw new RulesUpstreamError(
+      502,
+      "rules_route_unavailable",
+      "UCS answered 404 without a rules answer",
+      404,
+    );
+  }
   if (response.status === 400) return { status: "rejected" };
 
   if (response.status === 401 || response.status === 403) {

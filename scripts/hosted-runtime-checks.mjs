@@ -19,8 +19,11 @@ function colorCount(runtime) {
  * Catches the 2026-10 production regression: the raw brandInstance was
  * served as the runtime, so `full` was elided by the response cap and
  * `visual`/`minimal` came back with no identity at all.
+ *
+ * options.requireRules (slice 'rules' only): the smoke brand is known to
+ * have compiled working rules, so "not available for this brand" fails.
  */
-export function evaluateRuntimeSlice(slice, payload) {
+export function evaluateRuntimeSlice(slice, payload, options = {}) {
   if (!isRecord(payload)) {
     return { ok: false, detail: `brand_runtime ${slice} returned no payload` };
   }
@@ -30,7 +33,7 @@ export function evaluateRuntimeSlice(slice, payload) {
       detail: `brand_runtime ${slice} runtime was elided by the response cap`,
     };
   }
-  if (slice === "rules") return evaluateRulesSection(payload);
+  if (slice === "rules") return evaluateRulesSection(payload, options);
   const runtime = payload.runtime;
   if (!isRecord(runtime)) {
     return { ok: false, detail: `brand_runtime ${slice} returned no runtime` };
@@ -77,11 +80,12 @@ export function evaluateRuntimeSlice(slice, payload) {
 
 /**
  * Evaluate one brand_runtime slice='rules' response. A section the brand
- * lacks is a valid answer ("not available for this brand"); an error, a
- * missing runtime, or an available section with neither content nor a part
- * list is not.
+ * lacks is a valid answer ("not available for this brand") unless
+ * options.requireRules says the brand has rules; an error (including a
+ * Studio that does not serve the rules route), a missing runtime, or an
+ * available section with neither content nor a part list is not.
  */
-function evaluateRulesSection(payload) {
+function evaluateRulesSection(payload, options = {}) {
   if (typeof payload.error === "string") {
     return { ok: false, detail: `brand_runtime rules returned ${payload.error}` };
   }
@@ -91,7 +95,10 @@ function evaluateRulesSection(payload) {
   }
   const section = typeof runtime.section === "string" ? runtime.section : "?";
   if (runtime.available === false) {
-    return { ok: true, detail: `brand_runtime rules '${section}' is not available for this brand` };
+    return {
+      ok: options.requireRules !== true,
+      detail: `brand_runtime rules '${section}' is not available for this brand`,
+    };
   }
   const hasContent =
     typeof runtime.content === "string"
