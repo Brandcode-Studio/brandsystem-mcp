@@ -294,7 +294,7 @@ describe("capture_taste (hosted)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toBe(
-      "https://www.brandcode.studio/api/brand/acme/runtime/taste-capture",
+      "https://www.brandcode.studio/api/brand/hosted/acme/runtime/taste-capture",
     );
     expect((init as RequestInit).method).toBe("POST");
     expect((init as RequestInit).headers).toMatchObject({

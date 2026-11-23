@@ -1,3 +1,10 @@
+/**
+ * Approved Taste Guidance reader for the hosted MCP:
+ *   GET /api/brand/hosted/{slug}/runtime/taste-guidance
+ * The UCS hosted route accepts only the hosted MCP's service token (read or
+ * write audience) and answers 404 when the slug is not a compiled brand.
+ */
+import { hostedRuntimeRouteUrl } from "./capture.js";
 import { BrandcodeClientError } from "./client.js";
 
 const USER_AGENT = "brandcode-mcp";
@@ -39,7 +46,7 @@ export async function fetchTasteGuidance(input: {
   authToken: string;
 }): Promise<TasteGuidanceProjection | null> {
   const response = await fetch(
-    `${input.baseUrl}/api/brand/${encodeURIComponent(input.slug)}/runtime/taste-guidance`,
+    hostedRuntimeRouteUrl(input.baseUrl, input.slug, "taste-guidance"),
     {
       method: "GET",
       headers: {
@@ -48,8 +55,8 @@ export async function fetchTasteGuidance(input: {
         authorization: `Bearer ${input.authToken}`,
       },
       // Never carry the bearer token across a redirect.
-    redirect: "error",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     },
   );
   const body = (await response

@@ -1,21 +1,31 @@
 /**
- * Inbound capture client for the Brandcode Studio runtime.
- *
- * Posts edge taste judgments and research/intelligence findings to the UCS
- * inbound capture routes (UCS packet s078-ti35):
- *   POST /api/brand/{slug}/runtime/taste-capture
- *   POST /api/brand/{slug}/runtime/intelligence-capture
+ * Inbound capture client for the Brandcode Studio runtime, used by the hosted
+ * MCP. Posts edge taste judgments and research/intelligence findings to the
+ * UCS hosted capture routes:
+ *   POST /api/brand/hosted/{slug}/runtime/taste-capture
+ *   POST /api/brand/hosted/{slug}/runtime/intelligence-capture
  *
  * These routes QUEUE candidates for human review in the brand's refinery — they
- * never promote to canon. This client carries either a hosted MCP service token
- * or a signed-in user's session bearer token; the route enforces brand-runtime
- * authority and refuses before any write.
+ * never promote to canon. They accept only the hosted MCP's write-audience
+ * service token (no Studio session, no brand key) and answer 404 before any
+ * write when the slug is not a compiled brand. Studio keeps calling the
+ * session-authenticated /api/brand/{slug}/runtime/... routes itself; nothing
+ * in this package calls those.
  */
 
 import { BrandcodeClientError } from "./client.js";
 
 const USER_AGENT = "brandsystem-mcp";
 const TIMEOUT_MS = 15_000;
+
+/** UCS hosted runtime route for one brand (service-token only). */
+export function hostedRuntimeRouteUrl(
+  baseUrl: string,
+  slug: string,
+  route: "taste-capture" | "intelligence-capture" | "taste-guidance",
+): string {
+  return `${baseUrl}/api/brand/hosted/${encodeURIComponent(slug)}/runtime/${route}`;
+}
 
 async function postJson<T>(
   url: string,
@@ -81,7 +91,7 @@ export async function postTasteCapture(
   payload: TasteCapturePayload,
 ): Promise<TasteCaptureResponse> {
   return postJson<TasteCaptureResponse>(
-    `${baseUrl}/api/brand/${slug}/runtime/taste-capture`,
+    hostedRuntimeRouteUrl(baseUrl, slug, "taste-capture"),
     authToken,
     payload,
   );
@@ -133,7 +143,7 @@ export async function postIntelligenceFindings(
   findings: ResearchFindingPayload[],
 ): Promise<IntelligenceCaptureResponse> {
   return postJson<IntelligenceCaptureResponse>(
-    `${baseUrl}/api/brand/${slug}/runtime/intelligence-capture`,
+    hostedRuntimeRouteUrl(baseUrl, slug, "intelligence-capture"),
     authToken,
     { recipe, findings },
   );
