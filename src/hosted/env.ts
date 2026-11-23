@@ -86,6 +86,20 @@ export function resolveHostedEnvironment(
   return { ok: true, environment: raw };
 }
 
+export const UCS_API_BASE_URL_ENV = "UCS_API_BASE_URL";
+export const DEFAULT_UCS_API_BASE_URL = "https://www.brandcode.studio";
+
+/**
+ * Brandcode Studio origin for hosted→UCS calls. Blank falls back to the
+ * default; trailing slashes are dropped so route paths join cleanly. Use the
+ * canonical host: every token-carrying call refuses to follow a redirect, and
+ * the apex host redirects to www.
+ */
+export function readUcsBaseUrl(env: Env = process.env): string {
+  const raw = env[UCS_API_BASE_URL_ENV]?.trim().replace(/\/+$/, "");
+  return raw ? raw : DEFAULT_UCS_API_BASE_URL;
+}
+
 /**
  * Optional Host allowlist override (comma-separated hostnames, e.g. for a
  * preview deployment). Returns null when unset so the router falls back to

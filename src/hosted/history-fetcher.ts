@@ -56,6 +56,8 @@ export async function fetchHostedAgentHistory(
         // The history GET is a read: UCS checks the read audience.
         authorization: `Bearer ${opts.ucsReadServiceToken || opts.ucsServiceToken}`,
       },
+      // Never carry the service token across a redirect.
+      redirect: "error",
       signal: opts.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     });
   } catch (err) {

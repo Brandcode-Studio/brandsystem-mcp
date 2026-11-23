@@ -14,6 +14,7 @@
 import {
   readAllowedHosts,
   readBrandcodeMcpServiceTokens,
+  readUcsBaseUrl,
   resolveHostedEnvironment,
   BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV,
   BRANDCODE_MCP_SERVICE_TOKEN_ENV,
@@ -91,7 +92,7 @@ export function createHostedFetchHandler(
     const rewritten = new Request(publicUrl(request.url), request);
     return handleHostedRequest(rewritten, {
       environment: resolved.environment,
-      ucsBaseUrl: env.UCS_API_BASE_URL ?? "https://www.brandcode.studio",
+      ucsBaseUrl: readUcsBaseUrl(env),
       // Both audiences are explicit below; this is only the fallback field.
       ucsServiceToken: tokens.write,
       ucsReadServiceToken: tokens.read,

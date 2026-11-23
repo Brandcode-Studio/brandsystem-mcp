@@ -44,6 +44,8 @@ export async function fetchHostedBrandPackage(
         "user-agent": USER_AGENT,
         authorization: `Bearer ${opts.ucsServiceToken}`,
       },
+      // Never carry the service token across a redirect.
+      redirect: "error",
       signal: opts.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     });
   } catch (err) {

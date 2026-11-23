@@ -6,6 +6,7 @@ import {
   readAllowedHosts,
   readBrandcodeMcpServiceToken,
   readBrandcodeMcpServiceTokens,
+  readUcsBaseUrl,
   resolveHostedEnvironment,
 } from "../../src/hosted/env.js";
 
@@ -114,6 +115,21 @@ describe("resolveHostedEnvironment", () => {
     expect(
       resolveHostedEnvironment({ BRANDCODE_MCP_ENV: "staging", VERCEL_ENV: "preview" }).ok,
     ).toBe(true);
+  });
+});
+
+describe("readUcsBaseUrl", () => {
+  it("defaults to the canonical Brandcode Studio host", () => {
+    expect(readUcsBaseUrl({})).toBe("https://www.brandcode.studio");
+    expect(readUcsBaseUrl({ UCS_API_BASE_URL: "  " })).toBe(
+      "https://www.brandcode.studio",
+    );
+  });
+
+  it("trims whitespace and trailing slashes", () => {
+    expect(readUcsBaseUrl({ UCS_API_BASE_URL: " https://ucs.test// " })).toBe(
+      "https://ucs.test",
+    );
   });
 });
 

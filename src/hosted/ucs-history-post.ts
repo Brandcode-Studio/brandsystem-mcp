@@ -39,6 +39,8 @@ export function postUcsHistoryEntry(
       authorization: `Bearer ${opts.ucsServiceToken}`,
     },
     body: JSON.stringify({ entry: opts.entry }),
+    // Never carry the service token across a redirect.
+    redirect: "error",
     signal: opts.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
   });
 }

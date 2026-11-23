@@ -378,6 +378,8 @@ export function buildUcsValidator(opts: {
           authorization: `Bearer ${opts.ucsServiceToken}`,
         },
         body: JSON.stringify({ token }),
+        // Never carry the service token (or the key) across a redirect.
+        redirect: "error",
         signal: AbortSignal.timeout(VALIDATE_TIMEOUT_MS),
       });
     } catch (err) {
