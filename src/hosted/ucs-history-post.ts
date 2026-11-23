@@ -15,6 +15,7 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 
 export interface UcsHistoryPostOptions {
   ucsBaseUrl: string;
+  /** Write-audience service token (HostedBrandContext.ucsServiceToken). */
   ucsServiceToken: string;
   slug: string;
   entry: Record<string, unknown>;

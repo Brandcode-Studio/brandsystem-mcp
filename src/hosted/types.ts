@@ -30,8 +30,16 @@ export interface HostedBrandContext {
   loadTasteGuidance: () => Promise<TasteGuidanceProjection | null>;
   /** Origin UCS API base — typically https://www.brandcode.studio. */
   ucsBaseUrl: string;
-  /** Service token the hosted MCP uses to authenticate with UCS. */
+  /**
+   * Write-audience service token. Send it only on hosted→UCS writes: taste
+   * capture, intelligence capture, and history POSTs (feedback, telemetry).
+   */
   ucsServiceToken: string;
+  /**
+   * Read-audience service token for hosted→UCS reads made by tools (history
+   * GET). Absent means one token serves both audiences: use ucsServiceToken.
+   */
+  ucsReadServiceToken?: string;
   /** Rate-limit posture observed at the hosted HTTP boundary. */
   rateLimit?: HostedRateLimitSnapshot;
 }
@@ -46,8 +54,21 @@ export interface ToolDispatchMeta {
 export interface HostedRuntimeOptions {
   /** UCS origin. Defaults to https://www.brandcode.studio. */
   ucsBaseUrl?: string;
-  /** Service token for hosted→UCS calls. Must match UCS BRANDCODE_MCP_SERVICE_TOKEN. */
+  /**
+   * Single service token for hosted→UCS calls (UCS BRANDCODE_MCP_SERVICE_TOKEN).
+   * Used for any audience whose dedicated token below is not given.
+   */
   ucsServiceToken: string;
+  /**
+   * Read-audience token (UCS BRANDCODE_MCP_READ_SERVICE_TOKEN): brand pull,
+   * key validation, history GET, taste guidance.
+   */
+  ucsReadServiceToken?: string;
+  /**
+   * Write-audience token (UCS BRANDCODE_MCP_WRITE_SERVICE_TOKEN): taste
+   * capture, intelligence capture, history POST.
+   */
+  ucsWriteServiceToken?: string;
   /** Environment. Controls which bearer prefix is accepted (bck_test_ vs bck_live_). */
   environment?: "staging" | "production";
   /** Optional token validator override (tests inject a stub). */

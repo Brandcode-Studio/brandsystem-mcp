@@ -1,4 +1,8 @@
 export const BRANDCODE_MCP_SERVICE_TOKEN_ENV = "BRANDCODE_MCP_SERVICE_TOKEN";
+export const BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV =
+  "BRANDCODE_MCP_READ_SERVICE_TOKEN";
+export const BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV =
+  "BRANDCODE_MCP_WRITE_SERVICE_TOKEN";
 export const BRANDCODE_MCP_ENV_ENV = "BRANDCODE_MCP_ENV";
 export const BRANDCODE_MCP_ALLOWED_HOSTS_ENV = "BRANDCODE_MCP_ALLOWED_HOSTS";
 
@@ -6,11 +10,46 @@ type Env = Record<string, string | undefined>;
 
 export type HostedEnvironment = "staging" | "production";
 
+function readTrimmed(env: Env, name: string): string | null {
+  const value = env[name]?.trim();
+  return value ? value : null;
+}
+
+/** The single (legacy) service token shared by every hosted→UCS call. */
 export function readBrandcodeMcpServiceToken(
   env: Env = process.env,
 ): string | null {
-  const token = env[BRANDCODE_MCP_SERVICE_TOKEN_ENV]?.trim();
-  return token ? token : null;
+  return readTrimmed(env, BRANDCODE_MCP_SERVICE_TOKEN_ENV);
+}
+
+export interface BrandcodeMcpServiceTokens {
+  /** Read audience: brand pull, key validation, history GET, taste guidance. */
+  read: string | null;
+  /** Write audience: taste capture, intelligence capture, history POST. */
+  write: string | null;
+  /**
+   * Both dedicated variables are set to the same value. Brandcode Studio
+   * refuses every service-token call in that case, so the entry warns.
+   */
+  dedicatedTokensEqual: boolean;
+}
+
+/**
+ * Per-audience service tokens for hosted→UCS calls. Each audience reads its
+ * own variable and falls back to BRANDCODE_MCP_SERVICE_TOKEN, so a deployment
+ * with only the single token behaves exactly as before the split.
+ */
+export function readBrandcodeMcpServiceTokens(
+  env: Env = process.env,
+): BrandcodeMcpServiceTokens {
+  const legacy = readBrandcodeMcpServiceToken(env);
+  const read = readTrimmed(env, BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV);
+  const write = readTrimmed(env, BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV);
+  return {
+    read: read ?? legacy,
+    write: write ?? legacy,
+    dedicatedTokensEqual: read !== null && write !== null && read === write,
+  };
 }
 
 export type HostedEnvironmentResolution =

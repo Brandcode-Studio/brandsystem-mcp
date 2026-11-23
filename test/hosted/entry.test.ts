@@ -118,6 +118,56 @@ describe("hosted entry environment gate (fail closed)", () => {
   });
 });
 
+describe("hosted entry service tokens", () => {
+  const ENV = {
+    BRANDCODE_MCP_ENV: "staging",
+    UCS_API_BASE_URL: "https://ucs.test",
+  };
+  const health = () => new Request("https://mcp.staging.brandcode.studio/api/");
+
+  it("serves with only the dedicated read and write tokens", async () => {
+    const handler = createHostedFetchHandler({
+      ...ENV,
+      BRANDCODE_MCP_READ_SERVICE_TOKEN: "read-token-0123456789",
+      BRANDCODE_MCP_WRITE_SERVICE_TOKEN: "write-token-0123456789",
+    });
+    expect((await handler(health())).status).toBe(200);
+  });
+
+  it("refuses requests when one audience has no token and no fallback", async () => {
+    const handler = createHostedFetchHandler({
+      ...ENV,
+      BRANDCODE_MCP_READ_SERVICE_TOKEN: "read-token-0123456789",
+    });
+    await expectGenericMisconfig(await handler(health()));
+    const logged = String(errorSpy.mock.calls[0]?.[0]);
+    expect(logged).toContain("BRANDCODE_MCP_WRITE_SERVICE_TOKEN");
+    expect(logged).not.toContain("read-token-0123456789");
+  });
+
+  it("warns once at startup when the read and write tokens are equal", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const handler = createHostedFetchHandler({
+      ...ENV,
+      BRANDCODE_MCP_READ_SERVICE_TOKEN: "same-token-0123456789",
+      BRANDCODE_MCP_WRITE_SERVICE_TOKEN: "same-token-0123456789",
+    });
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    const warning = String(warnSpy.mock.calls[0]?.[0]);
+    expect(warning).toContain("same value");
+    expect(warning).not.toContain("same-token-0123456789");
+    await handler(health());
+    await handler(health());
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not warn with only the single token", () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    createHostedFetchHandler({ ...ENV, ...BASE_ENV });
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe("publicUrl", () => {
   it("strips the /api rewrite prefix", () => {
     expect(publicUrl("https://mcp.example/api/acme")).toBe("https://mcp.example/acme");

@@ -25,7 +25,11 @@
  * sessionIdGenerator: undefined.
  */
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { authorizeRequest, AuthError } from "./auth.js";
+import {
+  authorizeRequest,
+  AuthError,
+  resolveUcsServiceTokens,
+} from "./auth.js";
 import { fetchHostedBrandPackage, UpstreamError } from "./brand-fetcher.js";
 import {
   checkHostedIpRateLimit,
@@ -310,6 +314,10 @@ export async function handleHostedRequest(
     );
   }
 
+  // Reads (pull, taste guidance, history GET) carry the read-audience token;
+  // writes (captures, history POST) carry the write-audience token.
+  const serviceTokens = resolveUcsServiceTokens(options);
+
   // Build context with memoized upstream fetch — a single MCP request that
   // calls multiple tools (or slicing variants) should only hit UCS once.
   const fetchImpl =
@@ -317,7 +325,7 @@ export async function handleHostedRequest(
     ((s: string, _info: BrandcodeMcpAuthInfo) =>
       fetchHostedBrandPackage({
         ucsBaseUrl: options.ucsBaseUrl ?? "https://www.brandcode.studio",
-        ucsServiceToken: options.ucsServiceToken,
+        ucsServiceToken: serviceTokens.read,
         slug: s,
       }));
 
@@ -327,7 +335,7 @@ export async function handleHostedRequest(
     ((s: string, _info: BrandcodeMcpAuthInfo) =>
       fetchTasteGuidance({
         baseUrl: options.ucsBaseUrl ?? "https://www.brandcode.studio",
-        authToken: options.ucsServiceToken,
+        authToken: serviceTokens.read,
         slug: s,
       }));
   let cachedTasteGuidance: Promise<TasteGuidanceProjection | null> | null =
@@ -345,7 +353,8 @@ export async function handleHostedRequest(
       return cachedTasteGuidance;
     },
     ucsBaseUrl: options.ucsBaseUrl ?? "https://www.brandcode.studio",
-    ucsServiceToken: options.ucsServiceToken,
+    ucsServiceToken: serviceTokens.write,
+    ucsReadServiceToken: serviceTokens.read,
     rateLimit: rateLimit.snapshot,
   };
 

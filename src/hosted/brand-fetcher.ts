@@ -2,9 +2,10 @@
  * Service-token authenticated fetcher for UCS hosted brand packages.
  *
  * Used by hosted-surface tools to resolve a brand slug into its governance
- * payload. All calls carry the hosted MCP's service token (UCS matches it
- * against BRANDCODE_MCP_SERVICE_TOKEN). Bearer-token scope is enforced before
- * this runs — the fetcher trusts its input.
+ * payload. Calls carry the hosted MCP's read-audience service token (UCS
+ * matches it against BRANDCODE_MCP_READ_SERVICE_TOKEN, or the single
+ * BRANDCODE_MCP_SERVICE_TOKEN). Bearer-token scope is enforced before this
+ * runs — the fetcher trusts its input.
  */
 import type { BrandPackagePayload, PullResult } from "../connectors/brandcode/types.js";
 

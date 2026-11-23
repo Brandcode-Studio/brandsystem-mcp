@@ -55,6 +55,22 @@ export class AuthError extends Error {
   }
 }
 
+/**
+ * Service tokens per UCS audience. A dedicated token wins; otherwise the
+ * single ucsServiceToken serves that audience (pre-split behaviour).
+ */
+export function resolveUcsServiceTokens(
+  options: Pick<
+    HostedRuntimeOptions,
+    "ucsServiceToken" | "ucsReadServiceToken" | "ucsWriteServiceToken"
+  >,
+): { read: string; write: string } {
+  return {
+    read: options.ucsReadServiceToken || options.ucsServiceToken,
+    write: options.ucsWriteServiceToken || options.ucsServiceToken,
+  };
+}
+
 export function parseBearer(headers: Headers): string | null {
   const value = headers.get("authorization") ?? headers.get("Authorization");
   if (!value) return null;
@@ -319,7 +335,7 @@ type UcsValidationOutcome =
  * Production validator: resolves a per-brand key against UCS.
  *
  * POSTs `{ token }` to `${ucsBaseUrl}/api/brandcode-mcp/keys/validate` with the
- * hosted MCP's service token as the caller credential. UCS hashes the token,
+ * hosted MCP's read-audience service token as the caller credential. UCS hashes the token,
  * looks up the (Blob-backed) key record, and returns its scopes + allowed
  * slugs. Slug binding is enforced afterward by authorizeRequest, which yields a
  * precise 403 slug_forbidden rather than a generic invalid_token — so we
@@ -446,7 +462,8 @@ export async function authorizeRequest(
       ? buildDefaultValidator(environment)
       : buildUcsValidator({
           ucsBaseUrl: options.ucsBaseUrl,
-          ucsServiceToken: options.ucsServiceToken,
+          // Key validation is a read (UCS checks the read audience).
+          ucsServiceToken: resolveUcsServiceTokens(options).read,
           environment,
           cache: options.validationCache ?? defaultValidationCache,
         }));
