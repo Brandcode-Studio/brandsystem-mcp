@@ -253,6 +253,19 @@ export async function handleHostedRequest(
         slug,
       });
     }
+    if (err instanceof UpstreamError) {
+      // Brandcode Studio refused this server's own credential while checking
+      // the key. Not a 401: the person's key was never checked, and MCP
+      // clients treat 401 as "sign in again".
+      console.error(
+        `[brandcode-mcp] key validation upstream error (slug "${slug}", ${err.code}): ${err.message}`,
+      );
+      return jsonError(err.status, {
+        error: err.code,
+        message: `Brandcode MCP could not check your key: Brandcode Studio rejected this server's own credentials. Your key was not checked and may be fine; this is a server configuration problem. ${HOSTED_SUPPORT_POINTER}.`,
+        slug,
+      });
+    }
     console.error(
       `[brandcode-mcp] auth internal error (slug "${slug}"): ${(err as Error)?.message ?? "unknown"}`,
     );

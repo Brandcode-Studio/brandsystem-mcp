@@ -248,3 +248,67 @@ describe("fetchHostedAgentHistory token choice", () => {
     expect(calls[0].bearer).toBe("legacy-token-0123456789");
   });
 });
+
+describe("upstream rejection of the server's own credential", () => {
+  function rejectingUcs(rejectPath: string) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL, init: RequestInit = {}) => {
+        const url = String(input);
+        const method = init.method ?? "GET";
+        if (new URL(url).pathname === rejectPath) {
+          return json({ error: "Service-token auth required." }, 401);
+        }
+        return fakeUcs(url, method);
+      }),
+    );
+  }
+
+  it("answers 502 ucs_auth, not 401 invalid_token, when key validation is refused", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    rejectingUcs("/api/brandcode-mcp/keys/validate");
+    const res = await handleHostedRequest(
+      new Request("https://mcp.example/acme", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${KEY}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+      }),
+      baseOptions({}),
+    );
+    expect(res.status).toBe(502);
+    expect(res.headers.get("www-authenticate")).toBeNull();
+    const text = await res.text();
+    const body = JSON.parse(text) as Record<string, unknown>;
+    expect(body).toMatchObject({ error: "ucs_auth", slug: "acme" });
+    expect(String(body.message)).toContain("Your key was not checked");
+    expect(text).not.toContain("invalid_token");
+    expect(text).not.toContain(KEY);
+    expect(text).not.toContain("legacy-token-0123456789");
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it("tells capture_taste callers the server credential failed, not their key", async () => {
+    rejectingUcs("/api/brand/hosted/acme/runtime/taste-capture");
+    const json = await callTool(baseOptions({}), "capture_taste", {
+      candidate_ref: "variant-3",
+      verdict: "flag",
+      attribute_reason: "Needs a human eye on the crop.",
+    });
+    expect(json).toMatchObject({
+      error: "ucs_auth",
+      status: 502,
+      upstream_status: 401,
+      canonical_mutation: false,
+    });
+    const what = String(
+      (json._metadata as Record<string, unknown> | undefined)?.what_happened ??
+        json.what_happened,
+    );
+    expect(what).toContain("this server's own credentials");
+    expect(what).toContain("not recorded");
+  });
+});
