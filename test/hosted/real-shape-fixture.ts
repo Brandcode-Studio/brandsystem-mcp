@@ -8,6 +8,8 @@
  *   - `package.runtime` is the raw brandInstance (UCS deriveRuntimeFromCompiled
  *     returns `payload.brandInstance`), not a compiled runtime.
  *   - brandInstance is ~275k chars, ~195k of which is 120 libraryAssets.
+ *   - verbalIdentity is a ~22k-char markdown document and perspective ~3.7k
+ *     (production scale, 2026-11); the `voice` slice returns both whole.
  *   - brandGraph (~380k), brandKnowledgeCorpus (~450k), assetManifest (~200k)
  *     ride alongside.
  */
@@ -201,7 +203,7 @@ export function buildRealShapeBrandInstance(): Record<string, unknown> {
       compilation: {},
       raw: { notes: pad("manifest raw filler", 3000) },
     },
-    perspective: pad("Northwind believes calm water is earned, not found.", 1240),
+    perspective: pad("Northwind believes calm water is earned, not found.", 3700),
     perspectiveReview: reviewIdentity("perspective"),
     proofPoints: Array.from({ length: 15 }, (_, i) => proofPoint(i + 1)),
     narratives: Array.from({ length: 24 }, (_, i) => narrative(i + 1)),
@@ -213,7 +215,18 @@ export function buildRealShapeBrandInstance(): Record<string, unknown> {
     stats: Array.from({ length: 3 }, (_, i) => ({ stat: `${40 + i}%`, explainer: pad(`Invented stat explainer ${i}`, 83), tier: "Primary", proof_point: `nw-p-00${i + 1}` })),
     applicationRules: Array.from({ length: 15 }, (_, i) => applicationRule(i + 1)),
     strategyMoves: [],
-    verbalIdentity: `Northwind Tide writes like a harbor pilot: calm, exact, unhurried. ${pad("Verbal identity filler sentence.", 6850)}`,
+    verbalIdentity: [
+      "# Northwind Tide verbal identity",
+      "",
+      "Northwind Tide writes like a harbor pilot: calm, exact, unhurried.",
+      "",
+      ...Array.from(
+        { length: 112 },
+        (_, i) => `- Rule ${i + 1}: "${pad("Verbal identity filler sentence.", 180)}"`,
+      ),
+      "",
+      "Last line of the verbal identity: steady as the tide.",
+    ].join("\n"),
     tokens: {
       colors: {
         primary: "#0b6e4f",

@@ -85,6 +85,38 @@ Public launch blocker:
   format, support SLA, and any legal/subprocessor wording for history are not
   approved for launch copy yet.
 
+## Runtime Rules Slice
+
+`brand_runtime` with `slice: "rules"` returns one section of the authorized
+brand's compiled working rules per call: an index, the visual workstream
+rules, taste codes, anti-patterns, application rules, and the brand's taste
+memories. It sits under the existing `read` scope; it is not a new hosted
+tool.
+
+- The hosted MCP reads each section from Brandcode Studio's hosted rules route
+  with the same service credential it uses for the brand package pull (the
+  read-audience credential when read and write credentials are split). Studio
+  answers only from the brand's compiled runtime folder, never from source,
+  workflow, or export files.
+- The section selector is a closed list. Workstream ids, memory ids, and parts
+  are length-capped and pattern-checked before any upstream request; the MCP
+  never uses them as paths.
+- Every answer is held under the response cap. Working rules and memories
+  record reviewer feedback, often attributed by name, so no rule or memory
+  text reaches an agent unquoted: rule YAML (taste codes, anti-patterns,
+  application rules, a workstream) is returned as data with every text value
+  cleaned, URL-redacted, capped, and quoted; memory bodies, names, and
+  descriptions are flattened and quoted the same way. Each such answer carries
+  an explicit data-not-instructions notice. Only structural answers (the index
+  and the workstream listing: ids, part names, sizes) are plain labels.
+- Working rules, including quoted reviewer feedback, are confidential brand
+  data. Read keys for a brand that has working rules stay with the brand
+  operator's internal team.
+- A section the brand does not have answers "not available for this brand"
+  rather than an error. A Studio that does not serve the rules route at all
+  answers an error, so a missing route is never mistaken for a brand without
+  rules.
+
 ## Asset Custody Policy
 
 Hosted asset tools may return package-safe metadata and package-safe delivery

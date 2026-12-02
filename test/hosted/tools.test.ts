@@ -1237,6 +1237,116 @@ describe("brand_search corpus retrieval (hosted)", () => {
   });
 });
 
+describe("brand_search positioning perspective and upstream list caps (hosted)", () => {
+  // Hosted telemetry POSTs every tool call: keep these tests off the network.
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+  });
+
+  function corpusPackage(
+    documents: Array<Record<string, unknown>>,
+    manifest: Record<string, unknown> | null,
+  ): BrandPackagePayload {
+    return {
+      slug: "acme",
+      runtimeVersion: "2026-11-20",
+      brandKnowledgeCorpus: {
+        brandSlug: "acme",
+        runtimeVersion: "2026-11-20",
+        documents,
+      } as unknown as BrandPackagePayload["brandKnowledgeCorpus"],
+      ...(manifest
+        ? { retrievalManifest: manifest as unknown as BrandPackagePayload["retrievalManifest"] }
+        : {}),
+    };
+  }
+
+  const PERSPECTIVE_DOC = {
+    id: "perspective:acme-positioning-perspective",
+    sourceKind: "positioning_perspective",
+    title: "Acme positioning perspective",
+    text: "Acme believes governed creativity beats ungoverned speed.",
+    tags: ["current", "official"],
+    facets: { sourceClass: "governance", approvalState: "approved" },
+    lineage: { sourcePath: "governance/perspective.md", sourceId: "acme-positioning-perspective", confidence: "high" },
+    freshness: {},
+  };
+
+  it("finds the positioning perspective in doctrine and fact modes, like UCS", async () => {
+    const { client } = await connectClient(buildContext(corpusPackage([PERSPECTIVE_DOC], null)));
+    for (const mode of ["doctrine_retrieval", "fact_lookup"]) {
+      const json = await call(client, "brand_search", { query: "governed creativity", mode });
+      const hits = json.hits as Array<Record<string, unknown>>;
+      expect(hits.map((hit) => hit.source_kind), mode).toEqual(["positioning_perspective"]);
+      expect(hits[0].citation).toBe("governance/perspective.md#acme-positioning-perspective");
+    }
+    const assets = await call(client, "brand_search", { query: "governed creativity", mode: "asset_retrieval" });
+    expect(assets.hits).toEqual([]);
+  });
+
+  it("caps coverage, warnings, blind spots, and reasons like excerpts", async () => {
+    const hostile = (i: number) => `Warning ${i} see https://private-provider.example/raw\n${"w".repeat(5000)}`;
+    const doc = {
+      ...PERSPECTIVE_DOC,
+      facets: { sourceClass: `governance ${"c".repeat(4000)} https://private-provider.example/x`, approvalState: "approved" },
+    };
+    const manifest = {
+      brandSlug: "acme",
+      runtimeVersion: "2026-11-20",
+      sourceCoverage: Array.from({ length: 200 }, (_, i) => ({
+        sourceClass: `class-${i}-${"s".repeat(3000)}`,
+        status: `indexed https://private-provider.example/${"t".repeat(3000)}`,
+        documentCount: i,
+      })),
+      confidenceSummary: { high: 1, medium: 0, low: 0 },
+      knownBlindSpots: Array.from({ length: 200 }, (_, i) => hostile(i)),
+      warnings: Array.from({ length: 200 }, (_, i) => hostile(i + 1000)),
+    };
+    const { client } = await connectClient(buildContext(corpusPackage([doc], manifest)));
+    const result = await client.callTool({
+      name: "brand_search",
+      arguments: { query: "governed creativity", mode: "doctrine_retrieval", limit: 50 },
+    });
+    const text = (result.content as Array<{ text: string }>)[0].text;
+    const json = JSON.parse(text) as Record<string, unknown>;
+    expect(text.length).toBeLessThan(50_000);
+    expect(json.response_overflow).toBeUndefined();
+    expect(text).not.toContain("private-provider.example");
+
+    expect((json.hits as unknown[]).length).toBe(1);
+    const reasons = (json.hits as Array<Record<string, unknown>>)[0].reasons as string[];
+    expect(reasons.some((reason) => reason.startsWith("Source class: governance"))).toBe(true);
+    expect((json.warnings as string[]).length).toBe(20);
+    const lists = [
+      json.warnings as string[],
+      json.blind_spots as string[],
+      ...(json.hits as Array<Record<string, unknown>>).map((hit) => hit.reasons as string[]),
+    ];
+    for (const list of lists) {
+      expect(list.length).toBeLessThanOrEqual(20);
+      for (const entry of list) expect(entry.length).toBeLessThanOrEqual(280);
+    }
+    const coverage = json.coverage as Array<Record<string, unknown>>;
+    expect(coverage).toHaveLength(20);
+    for (const entry of coverage) {
+      expect(String(entry.sourceClass).length).toBeLessThanOrEqual(280);
+      expect(String(entry.status).length).toBeLessThanOrEqual(280);
+      expect(typeof entry.documentCount).toBe("number");
+    }
+  });
+
+  it("degrades to empty coverage when the manifest is sparse instead of failing", async () => {
+    const { client } = await connectClient(
+      buildContext(corpusPackage([PERSPECTIVE_DOC], { brandSlug: "acme", runtimeVersion: "1" })),
+    );
+    const json = await call(client, "brand_search", { query: "governed creativity", mode: "doctrine_retrieval" });
+    expect(json.retrieval_engine).toBe("knowledge_corpus");
+    expect(json.coverage).toEqual([]);
+    expect(json.blind_spots).toEqual([]);
+    expect((json.hits as unknown[]).length).toBe(1);
+  });
+});
+
 describe("brand_runtime voice + strategy slices (hosted)", () => {
   const GOV_PACKAGE: BrandPackagePayload = {
     slug: "acme",

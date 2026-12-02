@@ -45,7 +45,7 @@ const paramsShape = {
     ])
     .optional()
     .describe(
-      "Retrieval intent (matches UCS query modes). 'fact_lookup' (default) for proof points/stats/rules; 'doctrine_retrieval' for narratives/phrases/voice; 'asset_retrieval' for asset metadata; 'evidence_retrieval' for review evidence; 'coverage_discovery' to inspect what is and isn't indexed.",
+      "Retrieval intent (matches UCS query modes). 'fact_lookup' (default) for proof points/stats/rules; 'doctrine_retrieval' for narratives/phrases/voice and the positioning perspective; 'asset_retrieval' for asset metadata; 'evidence_retrieval' for review evidence; 'coverage_discovery' to inspect what is and isn't indexed.",
     ),
   limit: z
     .number()
@@ -144,6 +144,35 @@ function excerptFrom(text: string): string {
   const compact = stripUrls(text).replace(/\s+/g, " ").trim();
   if (compact.length <= 280) return compact;
   return `${compact.slice(0, 277).trimEnd()}...`;
+}
+
+/** Most entries kept in any upstream string list (reasons, warnings, blind spots, coverage). */
+const SEARCH_LIST_MAX_ITEMS = 20;
+
+/**
+ * Upstream strings beside the excerpts (hit labels, reasons, warnings, blind
+ * spots, coverage labels) get the same treatment as excerpts: URLs redacted,
+ * whitespace flattened, 280-character cap; lists are capped too.
+ */
+function excerptList(values: unknown): string[] {
+  return (Array.isArray(values) ? values : [])
+    .filter((value): value is string => typeof value === "string")
+    .map(excerptFrom)
+    .filter(Boolean)
+    .slice(0, SEARCH_LIST_MAX_ITEMS);
+}
+
+function coverageFrom(
+  entries: Array<{ sourceClass: unknown; status: unknown; documentCount: unknown }>,
+) {
+  return entries.slice(0, SEARCH_LIST_MAX_ITEMS).map((entry) => ({
+    sourceClass: typeof entry.sourceClass === "string" ? excerptFrom(entry.sourceClass) : null,
+    status: typeof entry.status === "string" ? excerptFrom(entry.status) : null,
+    documentCount:
+      typeof entry.documentCount === "number" && Number.isFinite(entry.documentCount)
+        ? entry.documentCount
+        : null,
+  }));
 }
 
 function provenanceFrom(
@@ -484,7 +513,7 @@ function rankTasteGuidance(
 export function registerSearch(server: McpServer, context: HostedBrandContext) {
   server.tool(
     "brand_search",
-    "Search the connected hosted brand's governed knowledge — narratives, proof points, application rules, brand phrases, stats, assets, and runtime-graph summaries — with provenance. Read-only. Ranks UCS's compiled knowledge corpus (same engine as Brand Console) and returns hits with citation, source_class, and confidence, plus coverage and blind_spots so answers can be hedged. Optional mode targets intent: fact_lookup, doctrine_retrieval, asset_retrieval, evidence_retrieval, coverage_discovery.",
+    "Search the connected hosted brand's governed knowledge — narratives, positioning perspective, proof points, application rules, brand phrases, stats, assets, and runtime-graph summaries — with provenance. Read-only. Ranks UCS's compiled knowledge corpus (same engine as Brand Console) and returns hits with citation, source_class, and confidence, plus coverage and blind_spots so answers can be hedged. Optional mode targets intent: fact_lookup, doctrine_retrieval, asset_retrieval, evidence_retrieval, coverage_discovery.",
     paramsShape,
     async (args) => {
       const scopeError = enforceToolScope("brand_search", context);
@@ -554,16 +583,17 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
         const hits = [
           ...tasteHits,
           ...result.hits.map((hit) => ({
-            id: hit.id,
+            id: excerptFrom(String(hit.id ?? "")),
             title: excerptFrom(hit.title),
-            source_kind: hit.sourceKind,
-            source_class: hit.sourceClass,
+            source_kind: excerptFrom(String(hit.sourceKind ?? "")),
+            source_class: excerptFrom(String(hit.sourceClass ?? "")),
             excerpt: excerptFrom(hit.excerpt),
             score: hit.score,
-            confidence: hit.confidence,
-            approval_state: hit.approvalState,
-            citation: hit.citation ? stripUrls(hit.citation) : null,
-            reasons: hit.reasons,
+            confidence:
+              typeof hit.confidence === "string" ? excerptFrom(hit.confidence) : null,
+            approval_state: excerptFrom(String(hit.approvalState ?? "")),
+            citation: hit.citation ? excerptFrom(hit.citation) : null,
+            reasons: excerptList(hit.reasons),
           })),
         ].slice(0, parsed.data.limit);
 
@@ -593,9 +623,9 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
             hits,
             total_hits: hits.length,
             confidence_summary: result.confidenceSummary,
-            coverage: result.coverage,
-            blind_spots: result.blindSpots,
-            warnings: result.warnings,
+            coverage: coverageFrom(Array.isArray(result.coverage) ? result.coverage : []),
+            blind_spots: excerptList(result.blindSpots),
+            warnings: excerptList(result.warnings),
             searched_documents: corpus.documents.length,
             taste_guidance_status: tasteGuidanceStatus,
             taste_revision: tasteGuidance?.tasteRevision ?? null,

@@ -99,6 +99,20 @@ describe("hosted smoke brand_runtime slice checks", () => {
     expect(verdict.ok).toBe(false);
   });
 
+  it("fails a voice slice that still cuts the verbal identity to a summary", async () => {
+    const { evaluateRuntimeSlice } = await load();
+    const summary = evaluateRuntimeSlice("voice", {
+      runtime: { voice: { verbal_identity: "x".repeat(1500), verbal_identity_truncated: true } },
+    });
+    expect(summary.ok).toBe(false);
+    expect(summary.detail).toContain("summary");
+    expect(
+      evaluateRuntimeSlice("voice", {
+        runtime: { voice: { verbal_identity: "x".repeat(22000), verbal_identity_truncated: false } },
+      }).ok,
+    ).toBe(true);
+  });
+
   it("passes slices that carry identity and voice", async () => {
     const { evaluateRuntimeSlice } = await load();
     const runtime = {
@@ -108,6 +122,47 @@ describe("hosted smoke brand_runtime slice checks", () => {
     for (const slice of ["minimal", "visual", "voice", "full"]) {
       expect(evaluateRuntimeSlice(slice, { runtime }).ok, slice).toBe(true);
     }
+  });
+
+  it("checks the rules slice: content or a part list passes, errors fail, absent sections pass", async () => {
+    const { evaluateRuntimeSlice } = await load();
+    expect(
+      evaluateRuntimeSlice("rules", {
+        runtime: { slice_type: "rules", section: "index", available: true, content: { workstreams: [] } },
+      }).ok,
+    ).toBe(true);
+    expect(
+      evaluateRuntimeSlice("rules", {
+        runtime: { slice_type: "rules", section: "workstream", available: true, too_large: true, parts: [] },
+      }).ok,
+    ).toBe(true);
+    const absent = evaluateRuntimeSlice("rules", {
+      runtime: { slice_type: "rules", section: "anti-patterns", available: false },
+    });
+    expect(absent.ok).toBe(true);
+    expect(absent.detail).toContain("not available");
+    expect(evaluateRuntimeSlice("rules", { error: "ucs_auth" }).ok).toBe(false);
+    expect(
+      evaluateRuntimeSlice("rules", { runtime: { slice_type: "rules", section: "taste-codes", available: true } }).ok,
+    ).toBe(false);
+  });
+
+  it("fails a missing rules section or route when the smoke brand is known to have rules", async () => {
+    const { evaluateRuntimeSlice } = await load();
+    const absent = { runtime: { slice_type: "rules", section: "index", available: false } };
+    expect(evaluateRuntimeSlice("rules", absent).ok).toBe(true);
+    const required = evaluateRuntimeSlice("rules", absent, { requireRules: true });
+    expect(required.ok).toBe(false);
+    expect(required.detail).toContain("not available");
+    expect(
+      evaluateRuntimeSlice(
+        "rules",
+        { runtime: { slice_type: "rules", section: "index", available: true, content: { workstreamIds: [] } } },
+        { requireRules: true },
+      ).ok,
+    ).toBe(true);
+    // A Studio without the rules route answers an error, never "not available".
+    expect(evaluateRuntimeSlice("rules", { error: "rules_route_unavailable" }).ok).toBe(false);
   });
 
   it("accepts a UCS runtime contract without legacy identity keys", async () => {
