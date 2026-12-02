@@ -19,10 +19,16 @@
  *     Upstream failures (network, non-2xx, service-token rejection, malformed
  *     payloads) are never cached.
  *
+ * When UCS rejects the hosted MCP's own service token (401/403), the
+ * validator throws UpstreamError("ucs_auth") instead of answering "invalid":
+ * the person's key was never checked, so the router must not tell them it is
+ * invalid.
+ *
  * Not coupled to any HTTP framework. The router calls `parseBearer(headers)`
  * and `validateToken(token)` and dispatches 401/403 itself.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
+import { UpstreamError } from "./brand-fetcher.js";
 import type {
   BrandcodeMcpAuthInfo,
   BrandcodeMcpScope,
@@ -53,6 +59,22 @@ export class AuthError extends Error {
     super(message);
     this.name = "AuthError";
   }
+}
+
+/**
+ * Service tokens per UCS audience. A dedicated token wins; otherwise the
+ * single ucsServiceToken serves that audience (pre-split behaviour).
+ */
+export function resolveUcsServiceTokens(
+  options: Pick<
+    HostedRuntimeOptions,
+    "ucsServiceToken" | "ucsReadServiceToken" | "ucsWriteServiceToken"
+  >,
+): { read: string; write: string } {
+  return {
+    read: options.ucsReadServiceToken || options.ucsServiceToken,
+    write: options.ucsWriteServiceToken || options.ucsServiceToken,
+  };
 }
 
 export function parseBearer(headers: Headers): string | null {
@@ -313,20 +335,24 @@ function parseUcsValidationOk(body: unknown): UcsKeyValidationOk | null {
 type UcsValidationOutcome =
   | { kind: "valid"; info: BrandcodeMcpAuthInfo }
   | { kind: "invalid" }
+  | { kind: "credential_rejected"; status: number }
   | { kind: "error" };
 
 /**
  * Production validator: resolves a per-brand key against UCS.
  *
  * POSTs `{ token }` to `${ucsBaseUrl}/api/brandcode-mcp/keys/validate` with the
- * hosted MCP's service token as the caller credential. UCS hashes the token,
+ * hosted MCP's read-audience service token as the caller credential. UCS hashes the token,
  * looks up the (Blob-backed) key record, and returns its scopes + allowed
  * slugs. Slug binding is enforced afterward by authorizeRequest, which yields a
  * precise 403 slug_forbidden rather than a generic invalid_token — so we
  * deliberately do NOT pass slug here.
  *
- * Fails closed: any upstream/parse failure returns null (→ 401 invalid_token).
- * The raw token is never logged.
+ * Fails closed: an unreachable UCS or a malformed payload returns null
+ * (→ 401 invalid_token). UCS rejecting the service token itself (401/403)
+ * throws UpstreamError(502, "ucs_auth") so the router can say the fault is
+ * the server's credential, not the person's key. The raw token is never
+ * logged.
  */
 export function buildUcsValidator(opts: {
   ucsBaseUrl?: string;
@@ -352,6 +378,8 @@ export function buildUcsValidator(opts: {
           authorization: `Bearer ${opts.ucsServiceToken}`,
         },
         body: JSON.stringify({ token }),
+        // Never carry the service token (or the key) across a redirect.
+        redirect: "error",
         signal: AbortSignal.timeout(VALIDATE_TIMEOUT_MS),
       });
     } catch (err) {
@@ -362,13 +390,13 @@ export function buildUcsValidator(opts: {
       return { kind: "error" };
     }
 
-    if (response.status === 401) {
+    if (response.status === 401 || response.status === 403) {
       // The hosted MCP's own service token was rejected — a config error, not
       // an end-user key problem. Surface it in logs without the bearer token.
       console.error(
-        "[brandcode-mcp] key validation rejected the caller (check BRANDCODE_MCP_SERVICE_TOKEN)",
+        `[brandcode-mcp] key validation rejected the hosted service token (${response.status}); check BRANDCODE_MCP_READ_SERVICE_TOKEN or BRANDCODE_MCP_SERVICE_TOKEN`,
       );
-      return { kind: "error" };
+      return { kind: "credential_rejected", status: response.status };
     }
     if (!response.ok) {
       console.error(`[brandcode-mcp] key validation returned ${response.status}`);
@@ -425,6 +453,14 @@ export function buildUcsValidator(opts: {
     if (outcome.kind === "invalid") {
       opts.cache?.set(token, null);
     }
+    if (outcome.kind === "credential_rejected") {
+      // Not cached: the next request retries once the credential is fixed.
+      throw new UpstreamError(
+        502,
+        "ucs_auth",
+        `UCS key validation rejected the hosted service token (${outcome.status})`,
+      );
+    }
     return null;
   };
 }
@@ -446,7 +482,8 @@ export async function authorizeRequest(
       ? buildDefaultValidator(environment)
       : buildUcsValidator({
           ucsBaseUrl: options.ucsBaseUrl,
-          ucsServiceToken: options.ucsServiceToken,
+          // Key validation is a read (UCS checks the read audience).
+          ucsServiceToken: resolveUcsServiceTokens(options).read,
           environment,
           cache: options.validationCache ?? defaultValidationCache,
         }));

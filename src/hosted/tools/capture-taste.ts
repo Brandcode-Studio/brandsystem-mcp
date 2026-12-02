@@ -145,22 +145,49 @@ function refusedResponse(
   });
 }
 
+function hasJsonObjectBody(text: string): boolean {
+  try {
+    const body: unknown = JSON.parse(text);
+    return !!body && typeof body === "object" && !Array.isArray(body);
+  } catch {
+    return false;
+  }
+}
+
 function upstreamErrorResponse(
   context: HostedBrandContext,
   input: Params,
   err: BrandcodeClientError,
 ) {
+  // The hosted capture route accepts only this server's service token, so a
+  // 401/403 is the server's credential, never the caller's key.
   const authError = err.status === 401 || err.status === 403;
+  // The route answers an unknown brand with a JSON error. A 404 without one
+  // (an HTML or platform page) means Studio has no such route deployed.
+  const notFound = err.status === 404 && hasJsonObjectBody(err.body);
+  const routeMissing = err.status === 404 && !notFound;
   return buildResponse({
     what_happened: authError
-      ? `UCS rejected hosted capture authority for "${context.slug}" (${err.status}).`
-      : `UCS taste capture failed for "${context.slug}" (${err.status}).`,
+      ? `Brandcode Studio rejected this server's own credentials for taste capture on "${context.slug}" (${err.status}). The capture was not recorded. Your key was accepted; this is a server configuration problem.`
+      : notFound
+        ? `Brandcode Studio has no compiled brand "${context.slug}" to capture taste for (404). The capture was not recorded.`
+        : routeMissing
+          ? `Brandcode Studio has no hosted taste capture route for "${context.slug}" (404 without a Studio error), so this Studio deployment may predate it. The capture was not recorded. Your key was accepted; this is a server configuration problem.`
+          : `Brandcode Studio taste capture failed for "${context.slug}" (${err.status}). The capture was not recorded.`,
     next_steps: authError
-      ? ["Check the hosted MCP UCS service token configuration"]
-      : ["Retry in a moment or inspect the UCS taste-capture route"],
+      ? [
+          "Tell the user the capture was not saved and that the Brandcode admin needs to check the hosted MCP's write service token",
+        ]
+      : notFound
+        ? ["Check the brand slug in the MCP URL with the Brandcode admin"]
+        : routeMissing
+          ? [
+              "Tell the user the capture was not saved and that the Brandcode admin needs to check that Brandcode Studio is deployed with the hosted taste routes",
+            ]
+          : ["Retry in a moment. The capture was not recorded."],
     data: {
       error: authError ? "ucs_auth" : "capture_failed",
-      status: authError ? 502 : 502,
+      status: 502,
       upstream_status: err.status,
       brand: context.slug,
       candidate_ref: echoSafe(input.candidate_ref),

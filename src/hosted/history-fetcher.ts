@@ -21,7 +21,10 @@ export class HistoryUpstreamError extends Error {
 
 export interface FetchHostedHistoryOptions {
   ucsBaseUrl: string;
+  /** Single service token; used when no read-audience token is given. */
   ucsServiceToken: string;
+  /** Read-audience token (HostedBrandContext.ucsReadServiceToken). Preferred. */
+  ucsReadServiceToken?: string;
   slug: string;
   limit: number;
   /** Accepted by the tool for future compatibility; UCS GET has no cursor yet. */
@@ -50,8 +53,11 @@ export async function fetchHostedAgentHistory(
       headers: {
         accept: "application/json",
         "user-agent": USER_AGENT,
-        authorization: `Bearer ${opts.ucsServiceToken}`,
+        // The history GET is a read: UCS checks the read audience.
+        authorization: `Bearer ${opts.ucsReadServiceToken || opts.ucsServiceToken}`,
       },
+      // Never carry the service token across a redirect.
+      redirect: "error",
       signal: opts.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     });
   } catch (err) {

@@ -294,7 +294,7 @@ describe("capture_taste (hosted)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toBe(
-      "https://www.brandcode.studio/api/brand/acme/runtime/taste-capture",
+      "https://www.brandcode.studio/api/brand/hosted/acme/runtime/taste-capture",
     );
     expect((init as RequestInit).method).toBe("POST");
     expect((init as RequestInit).headers).toMatchObject({
@@ -361,6 +361,56 @@ describe("capture_taste (hosted)", () => {
       brand: "acme",
       canonical_mutation: false,
     });
+  });
+
+  it("tells a missing brand apart from a Studio without the hosted route", async () => {
+    const { client } = await connectClient(
+      buildContext(null, { auth: captureAuth }),
+    );
+    const whatHappened = (json: Record<string, unknown>) =>
+      String(
+        (json._metadata as Record<string, unknown> | undefined)?.what_happened ??
+          json.what_happened,
+      );
+
+    // The route's own answer for a slug that is not a compiled brand.
+    stubCaptureResponse({ ok: false, error: "Hosted brand not found." }, { status: 404 });
+    const noBrand = await call(client, "capture_taste", {
+      candidate_ref: "variant-855",
+      verdict: "generic",
+      attribute_reason: "The grid is a stock template.",
+    });
+    expect(noBrand).toMatchObject({
+      error: "capture_failed",
+      status: 502,
+      upstream_status: 404,
+    });
+    expect(whatHappened(noBrand)).toContain("no compiled brand");
+
+    // A Studio deployment without the route answers its HTML not-found page.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response("<!DOCTYPE html><html><body>404</body></html>", {
+            status: 404,
+            headers: { "content-type": "text/html" },
+          }),
+      ),
+    );
+    const noRoute = await call(client, "capture_taste", {
+      candidate_ref: "variant-856",
+      verdict: "generic",
+      attribute_reason: "The grid is a stock template.",
+    });
+    expect(noRoute).toMatchObject({
+      error: "capture_failed",
+      status: 502,
+      upstream_status: 404,
+    });
+    expect(whatHappened(noRoute)).not.toContain("no compiled brand");
+    expect(whatHappened(noRoute)).toContain("no hosted taste capture route");
+    expect(whatHappened(noRoute)).toContain("not recorded");
   });
 
   it("returns route refusals without claiming a capture", async () => {

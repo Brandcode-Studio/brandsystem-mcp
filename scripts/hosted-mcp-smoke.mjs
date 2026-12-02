@@ -3,13 +3,19 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { HOSTED_TOOL_ORDER as LOCKED_TOOL_ORDER } from "../src/hosted/tool-order.mjs";
 import { evaluateRuntimeSlice } from "./hosted-runtime-checks.mjs";
+import {
+  evaluateTasteGuidance,
+  REQUIRE_TASTE_GUIDANCE_ENV,
+  REQUIRE_TASTE_GUIDANCE_FLAG,
+  tasteGuidanceRequired,
+} from "./hosted-taste-guidance-check.mjs";
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 
 const args = new Set(process.argv.slice(2));
 
 function usage() {
-  return `Usage: npm run smoke:hosted-mcp -- [--json] [--strict]
+  return `Usage: npm run smoke:hosted-mcp -- [--json] [--strict] [${REQUIRE_TASTE_GUIDANCE_FLAG}]
 
 Smoke a hosted Brandcode MCP Streamable HTTP endpoint without hardcoded secrets.
 
@@ -22,6 +28,8 @@ Optional proof inputs:
   BRANDCODE_MCP_SMOKE_ASSET_ID       Asset id for get_brand_asset proof; omitted means skipped
   BRANDCODE_MCP_SMOKE_SKIP_FEEDBACK  Set to 1 to skip append proof when UCS history append is intentionally blocked
   BRANDCODE_MCP_SMOKE_TIMEOUT_MS     Per-operation timeout in milliseconds; default ${DEFAULT_TIMEOUT_MS}
+  ${REQUIRE_TASTE_GUIDANCE_ENV}  Set to 1 (or pass ${REQUIRE_TASTE_GUIDANCE_FLAG}) to fail when
+                                     brand_runtime reports taste guidance unavailable; off by default
 
 Exit behavior:
   pass -> 0
@@ -36,6 +44,7 @@ if (args.has("--help") || args.has("-h")) {
 
 const jsonOnly = args.has("--json");
 const strict = args.has("--strict");
+const requireTasteGuidance = tasteGuidanceRequired([...args], process.env);
 // Unset secrets reach Actions as empty strings, so blank or non-positive
 // values fall back to the default instead of becoming a NaN (instant) timeout.
 const parsedTimeoutMs = Number.parseInt(process.env.BRANDCODE_MCP_SMOKE_TIMEOUT_MS ?? "", 10);
@@ -88,6 +97,7 @@ function summarizePayload(payload) {
     total_hits: record.total_hits ?? null,
     history_origin: record.history_origin ?? null,
     custody_safe: record.custody_safe ?? null,
+    taste_guidance_status: record.taste_guidance_status ?? null,
   };
 }
 
@@ -162,6 +172,13 @@ function assetIsBlockedPrivateProvider(assetPayload) {
 
 function classifyConnectionError(error) {
   const message = error instanceof Error ? error.message : String(error);
+  if (/ucs_auth/i.test(message)) {
+    return {
+      status: "blocked",
+      detail:
+        "Hosted MCP could not check the key: Brandcode Studio rejected the deployment's own service token. Check BRANDCODE_MCP_READ_SERVICE_TOKEN (or BRANDCODE_MCP_SERVICE_TOKEN) on both deployments",
+    };
+  }
   if (/invalid_token|slug_forbidden|missing_bearer/i.test(message)) {
     return {
       status: "fail",
@@ -309,11 +326,16 @@ async function run() {
 
     // Every slice must carry real content: a visual slice without identity
     // colors, or a full runtime elided by the response cap, is a failure.
+    // The voice and full slices also load approved taste guidance.
+    const tasteGuidanceStatuses = [];
     for (const slice of ["minimal", "visual", "voice", "full"]) {
       const name = slice === "minimal" ? "brand_runtime" : `brand_runtime_${slice}`;
       const runtime = await callTool(fullConnection.client, "brand_runtime", {
         slice,
       });
+      if (slice === "voice" || slice === "full") {
+        tasteGuidanceStatuses.push(runtime?.taste_guidance_status ?? null);
+      }
       const runtimeError = assertNoToolError(name, runtime);
       const verdict = evaluateRuntimeSlice(slice, runtime);
       checks.push(
@@ -326,6 +348,18 @@ async function run() {
           ),
       );
     }
+
+    const tasteGuidance = evaluateTasteGuidance(tasteGuidanceStatuses, {
+      required: requireTasteGuidance,
+    });
+    checks.push(
+      check(
+        "taste_guidance",
+        tasteGuidance.status,
+        tasteGuidance.detail,
+        tasteGuidance.evidence,
+      ),
+    );
 
     const search = await callTool(fullConnection.client, "brand_search", {
       query: "brand",
@@ -427,7 +461,7 @@ async function run() {
     const historyError = assertNoToolError("brand_history", history, {
       blockedErrors: {
         ucs_auth:
-          "Hosted UCS service token rejected or missing; set BRANDCODE_MCP_SERVICE_TOKEN in the hosted deployment before history proof",
+          "Hosted UCS read service token rejected or missing; set BRANDCODE_MCP_READ_SERVICE_TOKEN (or BRANDCODE_MCP_SERVICE_TOKEN) in the hosted deployment before history proof",
       },
     });
     checks.push(
@@ -459,7 +493,7 @@ async function run() {
       const feedbackError = assertNoToolError("brand_feedback", feedback, {
         blockedErrors: {
           ucs_auth:
-            "Hosted UCS service token rejected or missing; provision BRANDCODE_MCP_SERVICE_TOKEN in the hosted deployment before feedback append proof",
+            "Hosted UCS write service token rejected or missing; provision BRANDCODE_MCP_WRITE_SERVICE_TOKEN (or BRANDCODE_MCP_SERVICE_TOKEN) in the hosted deployment before feedback append proof",
         },
       });
       checks.push(

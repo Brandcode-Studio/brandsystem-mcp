@@ -354,10 +354,38 @@ describe("buildUcsValidator (UCS /api/brandcode-mcp/keys/validate)", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it("returns null when UCS rejects the caller service token (401)", async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ error: "Unauthorized" }, 401));
-    const validate = buildUcsValidator({ ucsServiceToken, environment: "staging" });
-    expect(await validate(STAGING_KEY)).toBeNull();
+  it("throws ucs_auth (not invalid) when UCS rejects the caller service token", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const status of [401, 403]) {
+      fetchMock.mockResolvedValueOnce(jsonResponse({ error: "Unauthorized" }, status));
+      const validate = buildUcsValidator({ ucsServiceToken, environment: "staging" });
+      await expect(validate(STAGING_KEY)).rejects.toMatchObject({
+        name: "UpstreamError",
+        status: 502,
+        code: "ucs_auth",
+      });
+    }
+  });
+
+  it("does not cache a service-token rejection", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: "Unauthorized" }, 401))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          valid: true,
+          keyId: "bck_test_abcd1234",
+          environment: "staging",
+          scopes: ["read"],
+          allowedSlugs: ["acme"],
+        }),
+      );
+    const cache = new KeyValidationCache();
+    const validate = buildUcsValidator({ ucsServiceToken, environment: "staging", cache });
+    await expect(validate(STAGING_KEY)).rejects.toMatchObject({ code: "ucs_auth" });
+    expect(cache.size).toBe(0);
+    expect(await validate(STAGING_KEY)).toMatchObject({ keyId: "bck_test_abcd1234" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("fails closed (null) when UCS is unreachable", async () => {

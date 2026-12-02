@@ -4,6 +4,10 @@
   "framework": null,
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/api/_health"
+    },
+    {
       "source": "/:slug([a-z0-9][a-z0-9-]*)",
       "destination": "/api/:slug"
     }
