@@ -25,7 +25,7 @@ export function readBrandcodeMcpServiceToken(
 export interface BrandcodeMcpServiceTokens {
   /** Read audience: brand pull, key validation, history GET, taste guidance. */
   read: string | null;
-  /** Write audience: taste capture, intelligence capture, history POST. */
+  /** Write audience: taste capture, history POST. */
   write: string | null;
   /**
    * Both dedicated variables are set to the same value. Brandcode Studio

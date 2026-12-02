@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   hostedRuntimeRouteUrl,
-  postIntelligenceFindings,
   postTasteCapture,
 } from "../../src/connectors/brandcode/capture.js";
 import { fetchTasteGuidance } from "../../src/connectors/brandcode/taste-guidance.js";
@@ -64,30 +63,6 @@ describe("hosted taste routes (service-token only UCS routes)", () => {
     expect(init.headers).toMatchObject({ authorization: "Bearer write-token" });
   });
 
-  it("posts intelligence findings to the hosted route", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ ok: true, mode: "findings", count: 0, outcomes: [] }),
-    );
-
-    await postIntelligenceFindings(
-      BASE,
-      "acme",
-      "write-token",
-      { id: "recipe-1", question: "What changed?" },
-      [],
-    );
-
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe(
-      "https://ucs.test/api/brand/hosted/acme/runtime/intelligence-capture",
-    );
-    expect(init).toMatchObject({ method: "POST", redirect: "error" });
-    expect(JSON.parse(String(init.body))).toEqual({
-      recipe: { id: "recipe-1", question: "What changed?" },
-      findings: [],
-    });
-  });
-
   it("reads approved taste guidance from the hosted route", async () => {
     const guidance = {
       schemaVersion: "s078-tmcp1-taste-memory-guidance/v0.1",
@@ -146,6 +121,27 @@ describe("hosted taste capture refusals", () => {
       error: undefined,
       message: "Say what worked or failed.",
     });
+  });
+
+  it("returns the hourly capture cap's 429 body as a refusal", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          ok: false,
+          code: "capture_rate_limited",
+          message: "This brand has taken 40 taste captures in the last hour. Try again later.",
+        },
+        429,
+      ),
+    );
+    await expect(
+      postTasteCapture(BASE, "acme", "write-token", {
+        candidateRef: "variant-1",
+        verdict: "generic",
+        attributeReason: "The crop reads as stock.",
+        surface: "chat",
+      }),
+    ).resolves.toMatchObject({ ok: false, code: "capture_rate_limited" });
   });
 
   it("still throws for a 400 that is not a refusal body, and for 401 and 500", async () => {

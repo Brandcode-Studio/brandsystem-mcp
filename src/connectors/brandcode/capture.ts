@@ -1,14 +1,13 @@
 /**
  * Inbound capture client for the Brandcode Studio runtime, used by the hosted
- * MCP. Posts edge taste judgments and research/intelligence findings to the
- * UCS hosted capture routes:
+ * MCP. Posts edge taste judgments to the UCS hosted capture route:
  *   POST /api/brand/hosted/{slug}/runtime/taste-capture
- *   POST /api/brand/hosted/{slug}/runtime/intelligence-capture
  *
- * These routes QUEUE candidates for human review in the brand's refinery — they
- * never promote to canon. They accept only the hosted MCP's write-audience
- * service token (no Studio session, no brand key) and answer 404 before any
- * write when the slug is not a compiled brand. Studio keeps calling the
+ * Taste capture is the hosted MCP's only write into a brand. The route QUEUES
+ * candidates for human review in the brand's refinery — it never promotes to
+ * canon. It accepts only the hosted MCP's write-audience service token (no
+ * Studio session, no brand key), answers 404 before any write when the slug is
+ * not a compiled brand, and caps captures per brand per hour (429). Studio keeps calling the
  * session-authenticated /api/brand/{slug}/runtime/... routes itself; nothing
  * in this package calls those.
  */
@@ -22,7 +21,7 @@ const TIMEOUT_MS = 15_000;
 export function hostedRuntimeRouteUrl(
   baseUrl: string,
   slug: string,
-  route: "taste-capture" | "intelligence-capture" | "taste-guidance",
+  route: "taste-capture" | "taste-guidance",
 ): string {
   return `${baseUrl}/api/brand/hosted/${encodeURIComponent(slug)}/runtime/${route}`;
 }
@@ -71,9 +70,10 @@ async function postJson<T>(
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     // UCS answers a refused capture (missing_reason, invalid_verdict, ...)
-    // with 400 and { ok: false, code, message }. Hand that back as the
-    // refusal it is, so the caller can say what to fix.
-    if (res.status === 400) {
+    // with 400, and a brand past its hourly capture cap with 429
+    // (capture_rate_limited), each as { ok: false, code, message }. Hand that
+    // back as the refusal it is, so the caller can say what to fix or wait.
+    if (res.status === 400 || res.status === 429) {
       const refusal = parseRefusal(text);
       if (refusal) return refusal as T;
     }
@@ -123,57 +123,5 @@ export async function postTasteCapture(
     hostedRuntimeRouteUrl(baseUrl, slug, "taste-capture"),
     authToken,
     payload,
-  );
-}
-
-// ── intelligence-capture ───────────────────────────────────────────────────────
-
-export type ResearchCitationPayload = { url: string; title?: string };
-
-export type ResearchFindingPayload = {
-  statement: string;
-  citations: ResearchCitationPayload[];
-  direction?: "supports" | "gap" | "escalate";
-  confidence?: number;
-};
-
-export type ResearchRecipePayload = {
-  id: string;
-  question: string;
-  cadence?: "manual" | "weekly" | "on_signal";
-  sources?: string[];
-  defaultTarget?: "proof_point" | "narrative" | "escalate";
-  defaultInsightType?: string;
-};
-
-export type IntelligenceCaptureOutcome =
-  | { status: "queued"; statement: string; ref: string; quarantined: boolean }
-  | {
-      status: "escalated-to-decision";
-      statement: string;
-      decisionPrompt: string;
-    }
-  | { status: "refused"; code: string; message: string };
-
-export type IntelligenceCaptureResponse =
-  | {
-      ok: true;
-      mode: "findings" | "candidate";
-      count: number;
-      outcomes: IntelligenceCaptureOutcome[];
-    }
-  | { ok: false; code?: string; error?: string; message?: string };
-
-export async function postIntelligenceFindings(
-  baseUrl: string,
-  slug: string,
-  authToken: string,
-  recipe: ResearchRecipePayload,
-  findings: ResearchFindingPayload[],
-): Promise<IntelligenceCaptureResponse> {
-  return postJson<IntelligenceCaptureResponse>(
-    hostedRuntimeRouteUrl(baseUrl, slug, "intelligence-capture"),
-    authToken,
-    { recipe, findings },
   );
 }

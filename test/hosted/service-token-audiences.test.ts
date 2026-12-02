@@ -206,7 +206,6 @@ function isWriteCall(call: Recorded): boolean {
   return (
     call.method === "POST" &&
     (path.endsWith("/runtime/taste-capture") ||
-      path.endsWith("/runtime/intelligence-capture") ||
       path.endsWith("/agent/history"))
   );
 }

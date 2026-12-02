@@ -32,7 +32,7 @@ export interface HostedBrandContext {
   ucsBaseUrl: string;
   /**
    * Write-audience service token. Send it only on hosted→UCS writes: taste
-   * capture, intelligence capture, and history POSTs (feedback, telemetry).
+   * capture and history POSTs (feedback, telemetry).
    */
   ucsServiceToken: string;
   /**
@@ -68,7 +68,7 @@ export interface HostedRuntimeOptions {
   ucsReadServiceToken?: string;
   /**
    * Write-audience token (UCS BRANDCODE_MCP_WRITE_SERVICE_TOKEN): taste
-   * capture, intelligence capture, history POST.
+   * capture, history POST.
    */
   ucsWriteServiceToken?: string;
   /** Environment. Controls which bearer prefix is accepted (bck_test_ vs bck_live_). */
