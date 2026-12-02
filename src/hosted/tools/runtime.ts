@@ -251,12 +251,11 @@ function sectionNextSteps(selector: RulesSelector): string[] {
 
 /**
  * The read-audience service token when the server holds split read and write
- * tokens, else the single token. The package pull sends the read token, and
- * Studio's rules route accepts only that audience.
+ * tokens, else the single token. Studio's rules route accepts only the read
+ * audience (or the single token while no audience token is set).
  */
 function readServiceToken(context: HostedBrandContext): string {
-  const split = context as HostedBrandContext & { ucsReadServiceToken?: string };
-  return split.ucsReadServiceToken || context.ucsServiceToken;
+  return context.ucsReadServiceToken || context.ucsServiceToken;
 }
 
 /**
