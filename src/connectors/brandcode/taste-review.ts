@@ -95,7 +95,8 @@ export type TasteReviewDecisionResponse = {
   decision: TasteReviewDecision;
   status: string;
   priorStatus: string | null;
-  decidedBy: { label: string; role: string } | null;
+  /** role is null when Brandcode Studio has no reviewer role to report. */
+  decidedBy: { label: string; role: string | null } | null;
   /**
    * true: the reviewer approved their own capture. false: any other decision,
    * or an approval of someone else's capture. null: an approval whose

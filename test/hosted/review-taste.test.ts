@@ -16,6 +16,7 @@ import {
   DEFAULT_DEFER_DAYS,
   REVIEW_TEXT_MAX,
   REVIEW_UNTRUSTED_NOTICE,
+  TEXT_ALTERED_FOR_DISPLAY,
   TEXT_TOO_LONG_FOR_REVIEW,
 } from "../../src/hosted/tools/review-taste.js";
 import type {
@@ -243,6 +244,8 @@ describe("review_taste scope", () => {
     expect(description).toContain("'brand'");
     expect(description).toContain("never canon");
     expect(description).toContain("truncated true cannot be approved here");
+    expect(description).toContain("text_altered true");
+    expect(description).toContain("link redacted");
   });
 });
 
@@ -395,6 +398,7 @@ describe("review_taste list", () => {
       self_capture: false,
       text: '"Pill padding feels tight on single posts."',
       truncated: false,
+      text_altered: false,
       text_sha256: HASH,
       quarantined: false,
       last_decision: null,
@@ -639,6 +643,80 @@ describe("review_taste truncated items", () => {
     expect(nextSteps(json)).toContain("cannot be approved here");
     expect(nextSteps(json)).toContain("Brandcode Studio");
     expectNoSecrets(json);
+  });
+});
+
+describe("review_taste items altered for display", () => {
+  const listOne = async (text: string, overrides: Json = {}) => {
+    stubReview(() => jsonResponse(listBody([listItem({ text, ...overrides })])));
+    const { client } = await connectClient(buildContext());
+    const json = await call(client, "review_taste", { action: "list" });
+    return { json, item: (json.items as Json[])[0] };
+  };
+
+  for (const [name, text] of [
+    ["a redacted link", "Match the pill padding on https://acme.test/spring-social/post-3 exactly."],
+    ["a zero-width space", "Keep the pill pad​ding generous."],
+    ["a bidi override", "Keep the pill ‮padding‬ generous."],
+    ["a zero-width no-break space", "Keep the pill pad﻿ding generous."],
+    ["a control character", "Keep the pill padding\u0007 generous."],
+  ] as const) {
+    it(`blocks approve when cleaning removed ${name}, and says to decide it in Studio`, async () => {
+      const { json, item } = await listOne(text);
+      expect(item, name).toMatchObject({
+        truncated: false,
+        text_altered: true,
+        text_sha256: HASH,
+        can: { approve: false, defer: true, reject: true },
+        blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+      });
+      const steps = nextSteps(json);
+      expect(steps).toContain("text_altered true");
+      expect(steps).toContain("cannot be approved here");
+      expect(steps).toContain(TEXT_ALTERED_FOR_DISPLAY);
+      expect(steps).toContain("review_url");
+      expect(steps).toContain("Defer and reject still work here");
+    });
+  }
+
+  it("leaves approve open when only whitespace was collapsed", async () => {
+    const { json, item } = await listOne(
+      "  Keep the pill\n\npadding\tgenerous, always.\r\n Even on single posts.  ",
+    );
+    expect(item).toMatchObject({
+      text: '"Keep the pill padding generous, always. Even on single posts."',
+      truncated: false,
+      text_altered: false,
+      can: { approve: true, defer: true, reject: true },
+      blocked: {},
+    });
+    expect(nextSteps(json)).not.toContain(TEXT_ALTERED_FOR_DISPLAY);
+  });
+
+  it("keeps Studio's own reason, and the length reason, ahead of its own", async () => {
+    const link = "See https://acme.test/x for the padding.";
+    const studio = await listOne(link, {
+      can: { approve: false, defer: true, reject: true },
+      blocked: { approve: "domain_not_covered" },
+    });
+    expect(studio.item).toMatchObject({
+      text_altered: true,
+      can: { approve: false },
+      blocked: { approve: "domain_not_covered" },
+    });
+
+    const cut = await listOne(link, { truncated: true });
+    expect(cut.item).toMatchObject({
+      truncated: true,
+      text_altered: true,
+      can: { approve: false, defer: true, reject: true },
+      blocked: { approve: TEXT_TOO_LONG_FOR_REVIEW },
+    });
+  });
+
+  it("does not mark a quarantined capture, which is listed without text", async () => {
+    const { item } = await listOne(INJECTION, { quarantined: true });
+    expect(item).toMatchObject({ quarantined: true, text: null, text_altered: false });
   });
 });
 
@@ -887,7 +965,50 @@ describe("review_taste decisions", () => {
     });
     expect(json.idempotent).toBe(true);
     expect(whatHappened(json)).toContain("No change");
+    expect(whatHappened(json)).toContain("same classification");
     expect(whatHappened(json)).toContain("Nothing was written");
+  });
+
+  it("says a repeat defer changed nothing, without claiming the same classification", async () => {
+    // Studio keeps an already-deferred item as it is, whatever a new defer proposes.
+    stubReview(() =>
+      jsonResponse(
+        decisionBody({
+          idempotent: true,
+          decision: "defer",
+          status: "deferred",
+          priorStatus: "deferred",
+          decidedBy: { label: "Studio", role: null },
+          selfApproved: null,
+          reach: "brand",
+          workstream: null,
+          guidance: "not-served",
+          deferUntil: "2026-12-09T00:00:00.000Z",
+        }),
+      ),
+    );
+    const { client } = await connectClient(buildContext());
+    const json = await call(client, "review_taste", {
+      action: "defer",
+      candidate_id: "hosted-taste-acme-001",
+      expected_text_sha256: HASH,
+      reach: "template",
+      workstream: "spring-social",
+      defer_days: 14,
+      note: "Template-level, I think.",
+    });
+    expect(json).toMatchObject({
+      idempotent: true,
+      decision: "defer",
+      decided_by: { label: '"Studio"', role: null },
+    });
+    const what = whatHappened(json);
+    expect(what).toContain("No change");
+    expect(what).toContain("already deferred until 2026-12-09T00:00:00.000Z");
+    expect(what).toContain("was not applied");
+    expect(what).toContain("Nothing was written");
+    expect(what).not.toContain("same classification");
+    expect(nextSteps(json)).toContain("changed nothing");
   });
 
   it("fences an injection-shaped workstream and label echoed by Studio", async () => {
@@ -925,8 +1046,7 @@ describe("review_taste refusals and failures", () => {
     [422, "reach_required", "Ask the person for the reach"],
     [422, "quarantined_capture", "can only be rejected"],
     [429, "review_rate_limited", "hourly review limit"],
-    [503, "review_unavailable", "Retry in a moment"],
-    [500, "review_failed", "Nothing was decided"],
+    [409, "write_conflict", "list again before retrying"],
   ] as const) {
     it(`hands a ${status} ${code} back as a refusal`, async () => {
       stubReview(() =>
@@ -945,9 +1065,59 @@ describe("review_taste refusals and failures", () => {
         untrusted_content_notice: REVIEW_UNTRUSTED_NOTICE,
       });
       expect(whatHappened(json)).toContain("Nothing was decided");
+      expect(whatHappened(json)).not.toContain("may not have been recorded");
       expect(whatHappened(json)).toContain('"Refused by Studio."');
       expect(nextSteps(json)).toContain(step);
       expectNoSecrets(json);
+    });
+  }
+
+  for (const [status, code] of [
+    [500, "review_failed"],
+    [503, "review_unavailable"],
+  ] as const) {
+    it(`says a decision may have been recorded after a coded ${status} ${code}`, async () => {
+      for (const [action, extra] of [
+        ["approve", { reach: "brand" }],
+        ["defer", {}],
+        ["reject", {}],
+      ] as const) {
+        stubReview(() =>
+          jsonResponse({ ok: false, code, message: "The decision could not be recorded." }, status),
+        );
+        const { client } = await connectClient(buildContext());
+        const json = await call(client, "review_taste", {
+          action,
+          candidate_id: "hosted-taste-acme-001",
+          expected_text_sha256: HASH,
+          ...extra,
+        });
+        expect(json, action).toMatchObject({
+          error: code,
+          upstream_status: status,
+          action,
+          candidate_id: "hosted-taste-acme-001",
+          canonical_mutation: false,
+          review_url: null,
+        });
+        const what = whatHappened(json);
+        expect(what, action).toContain(
+          "may not have been recorded; list again before retrying",
+        );
+        expect(what, action).not.toContain("Nothing was decided");
+        expect(what, action).toContain('"The decision could not be recorded."');
+        expect(nextSteps(json), action).toContain("action='list'");
+        expect(nextSteps(json), action).toContain("may or may not have been recorded");
+        expectNoSecrets(json);
+      }
+
+      // A list decides nothing, so it still says nothing was listed.
+      stubReview(() => jsonResponse({ ok: false, code, message: "Unavailable." }, status));
+      const { client } = await connectClient(buildContext());
+      const listed = await call(client, "review_taste", { action: "list" });
+      expect(listed).toMatchObject({ error: code, upstream_status: status });
+      expect(whatHappened(listed)).toContain("Nothing was listed");
+      expect(whatHappened(listed)).not.toContain("may not have been recorded");
     });
   }
 
