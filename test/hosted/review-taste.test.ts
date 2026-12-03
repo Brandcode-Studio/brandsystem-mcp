@@ -1021,6 +1021,79 @@ describe("review_taste refusals and failures", () => {
     expect(whatHappened(unreadable)).toContain("list again");
   });
 
+  it("says a decision may have been recorded after a codeless 5xx or an unreadable 2xx", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const answers: Array<[string, () => Response]> = [
+      ["codeless JSON 500", () => jsonResponse({ ok: false }, 500)],
+      ["codeless 502", () => new Response("Bad gateway", { status: 502 })],
+      [
+        "gateway timeout",
+        () =>
+          new Response("An error occurred with your deployment\n\nFUNCTION_INVOCATION_TIMEOUT", {
+            status: 504,
+            headers: { "content-type": "text/plain" },
+          }),
+      ],
+      [
+        "2xx that is not JSON",
+        () =>
+          new Response("<html>ok</html>", {
+            status: 200,
+            headers: { "content-type": "text/html" },
+          }),
+      ],
+    ];
+    for (const [action, extra] of [
+      ["approve", { reach: "brand" }],
+      ["defer", {}],
+      ["reject", {}],
+    ] as const) {
+      for (const [name, answer] of answers) {
+        stubReview(answer);
+        const { client } = await connectClient(buildContext());
+        const json = await call(client, "review_taste", {
+          action,
+          candidate_id: "hosted-taste-acme-001",
+          expected_text_sha256: HASH,
+          ...extra,
+        });
+        const label = `${action} after ${name}`;
+        expect(json, label).toMatchObject({ error: "review_failed", status: 502 });
+        expect(whatHappened(json), label).toContain(
+          "may not have been recorded; list again before retrying",
+        );
+        expect(whatHappened(json), label).not.toContain("Nothing was decided");
+        expect(nextSteps(json), label).toContain("action='list'");
+        expectNoSecrets(json);
+      }
+    }
+  });
+
+  it("says nothing was decided after a codeless 401, 403 or 404, and nothing was listed on list", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const answers: Array<[number, () => Response]> = [
+      [401, () => jsonResponse({ error: "Service-token auth required." }, 401)],
+      [403, () => jsonResponse({ error: "Service-token auth required." }, 403)],
+      [404, () => jsonResponse({ ok: false, error: "Hosted brand not found." }, 404)],
+      [404, () => new Response("<html>404</html>", { status: 404 })],
+    ];
+    for (const [status, answer] of answers) {
+      stubReview(answer);
+      const { client } = await connectClient(buildContext());
+      const json = await call(client, "review_taste", decide);
+      expect(json, String(status)).toMatchObject({ upstream_status: status });
+      expect(whatHappened(json), String(status)).toContain("Nothing was decided");
+      expect(whatHappened(json), String(status)).not.toContain("may not have been recorded");
+    }
+
+    stubReview(() => new Response("Bad gateway", { status: 502 }));
+    const { client } = await connectClient(buildContext());
+    const listed = await call(client, "review_taste", { action: "list" });
+    expect(listed).toMatchObject({ error: "review_failed", upstream_status: 502 });
+    expect(whatHappened(listed)).toContain("Nothing was listed");
+    expect(whatHappened(listed)).not.toContain("may not have been recorded");
+  });
+
   it("reports a network failure without upstream text", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal(

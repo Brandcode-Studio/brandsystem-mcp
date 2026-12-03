@@ -744,7 +744,16 @@ function upstreamErrorResponse(
   const authError = err.status === 401 || err.status === 403;
   const notFound = err.status === 404 && hasJsonObjectBody(err.body);
   const routeMissing = err.status === 404 && !notFound;
-  const outcome = input.action === "list" ? "Nothing was listed." : "Nothing was decided.";
+  // Only a 401, 403 or 404 is known to come before any write. A codeless
+  // 5xx (a gateway timeout among them) or a 2xx whose body could not be read
+  // can follow a stored decision, so a decision is reported as unknown and
+  // the agent lists again; Studio's decisions are idempotent.
+  const outcome =
+    input.action === "list"
+      ? "Nothing was listed."
+      : authError || err.status === 404
+        ? "Nothing was decided."
+        : "The decision may not have been recorded; list again before retrying.";
   return buildResponse({
     what_happened: authError
       ? `Brandcode Studio rejected this server's own credentials for taste review on "${context.slug}" (${err.status}). ${outcome} Your key was accepted; this is a server configuration problem.`
@@ -760,7 +769,9 @@ function upstreamErrorResponse(
           ? "Check the brand slug in the MCP URL with the Brandcode admin"
           : routeMissing
             ? "Tell the person taste review is not available on this connection yet; review in Brandcode Studio"
-            : "Retry in a moment, or review the item in Brandcode Studio",
+            : input.action === "list"
+              ? "Retry in a moment, or review the item in Brandcode Studio"
+              : "Tell the person the decision may or may not have been recorded; call review_taste action='list' to see whether the item is still waiting (filter='approved' shows approved items) before deciding it again, or review it in Brandcode Studio",
     ],
     data: {
       error: authError ? "ucs_auth" : "review_failed",
