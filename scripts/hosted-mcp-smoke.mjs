@@ -557,6 +557,8 @@ async function run() {
           attribute_reason: "Read-only key should be blocked before capture.",
         },
       ],
+      // Listing only: the smoke never decides a live item.
+      ["review_taste", "review", { action: "list" }],
     ]) {
       const payload = await callTool(readConnection.client, toolName, toolArgs);
       const ok =

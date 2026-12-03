@@ -1,8 +1,10 @@
 /**
  * Hosted→UCS service tokens per audience: reads (key validation, brand pull,
- * taste guidance, history GET) carry the read token; writes (taste capture,
- * history POST from telemetry and feedback) carry the write token. With only
- * the single token configured, every call carries that token, as before.
+ * taste guidance, taste review list, history GET) carry the read token;
+ * writes (taste capture, taste review decisions, history POST from telemetry
+ * and feedback) carry the write token. With only the single token configured,
+ * every call carries that token, as before. The person's own key travels in
+ * its own header to taste capture and taste review only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KeyValidationCache } from "../../src/hosted/auth.js";
@@ -12,7 +14,16 @@ import { handleHostedRequest, type RouterOptions } from "../../src/hosted/router
 
 const KEY = `bck_test_${"a1".repeat(16)}`;
 
-type Recorded = { url: string; method: string; bearer: string | null };
+type Recorded = {
+  url: string;
+  method: string;
+  bearer: string | null;
+  personKey: string | null;
+  body: string;
+};
+
+const PERSON_KEY_HEADER = "x-brandcode-mcp-person-key";
+const TEXT_HASH = "c".repeat(64);
 
 let calls: Recorded[];
 const originalTestKeys = process.env.BRANDCODE_MCP_TEST_KEYS;
@@ -31,7 +42,7 @@ function fakeUcs(url: string, method: string): Response {
       valid: true,
       keyId: "bck_test_key1",
       environment: "staging",
-      scopes: ["read", "capture", "feedback"],
+      scopes: ["read", "capture", "feedback", "review"],
       allowedSlugs: ["acme"],
     });
   }
@@ -78,6 +89,41 @@ function fakeUcs(url: string, method: string): Response {
       canonicalMutation: false,
     });
   }
+  if (path === "/api/brand/hosted/acme/runtime/taste-review" && method === "GET") {
+    return json({
+      ok: true,
+      brand: "acme",
+      reviewer: { label: "Reviewer One", role: "design", domains: ["design"], selfApprove: "always" },
+      items: [],
+      totalOpen: 0,
+      nextCursor: null,
+      tasteRevision: "rev-1",
+      reviewUrl: null,
+    });
+  }
+  if (path === "/api/brand/hosted/acme/runtime/taste-review" && method === "POST") {
+    return json({
+      ok: true,
+      idempotent: false,
+      candidateId: "hosted-taste-acme-1",
+      decision: "reject",
+      status: "rejected",
+      priorStatus: "pending",
+      decidedBy: { label: "Reviewer One", role: "design" },
+      selfApproved: false,
+      reach: null,
+      workstream: null,
+      template: null,
+      batchId: null,
+      brandcodeUniversal: false,
+      guidance: null,
+      deferUntil: null,
+      returnsToQueueAt: "2027-01-01T00:00:00.000Z",
+      tasteRevision: "rev-2",
+      reviewUrl: null,
+      canonicalMutation: false,
+    });
+  }
   if (path === "/api/brand/hosted/acme/agent/history") {
     return json({ ok: true, history: [] });
   }
@@ -98,6 +144,8 @@ beforeEach(() => {
         url,
         method,
         bearer: auth ? auth.replace(/^Bearer /, "") : null,
+        personKey: headers[PERSON_KEY_HEADER] ?? null,
+        body: typeof init.body === "string" ? init.body : "",
       });
       return fakeUcs(url, method);
     }),
@@ -175,18 +223,22 @@ async function runtimeSlices(invoke: Invoke, url?: string): Promise<string[]> {
 
 /**
  * Run every hosted tool that reaches Brandcode Studio on its own (each
- * brand_runtime slice, brand_history, brand_feedback, capture_taste).
+ * brand_runtime slice, brand_history, brand_feedback, capture_taste,
+ * review_taste list and decision). Returns every tool answer the agent saw.
  */
 async function exerciseEveryUcsCall(invoke: Invoke, url?: string) {
+  const answers: Array<Record<string, unknown>> = [];
   for (const slice of await runtimeSlices(invoke, url)) {
-    await callToolVia(invoke, "brand_runtime", { slice }, url);
+    answers.push(await callToolVia(invoke, "brand_runtime", { slice }, url));
   }
-  await callToolVia(invoke, "brand_history", { limit: 5 }, url);
-  await callToolVia(
-    invoke,
-    "brand_feedback",
-    { kind: "observation", summary: "The voice slice read clearly." },
-    url,
+  answers.push(await callToolVia(invoke, "brand_history", { limit: 5 }, url));
+  answers.push(
+    await callToolVia(
+      invoke,
+      "brand_feedback",
+      { kind: "observation", summary: "The voice slice read clearly." },
+      url,
+    ),
   );
   const captured = await callToolVia(
     invoke,
@@ -199,6 +251,43 @@ async function exerciseEveryUcsCall(invoke: Invoke, url?: string) {
     url,
   );
   expect(captured).toMatchObject({ captured: true, routed: "queued" });
+  answers.push(captured);
+  const listed = await callToolVia(invoke, "review_taste", { action: "list" }, url);
+  expect(listed).toMatchObject({ action: "list", items: [] });
+  answers.push(listed);
+  const decided = await callToolVia(
+    invoke,
+    "review_taste",
+    {
+      action: "reject",
+      candidate_id: "hosted-taste-acme-1",
+      expected_text_sha256: TEXT_HASH,
+    },
+    url,
+  );
+  expect(decided).toMatchObject({ decision: "reject", status: "rejected" });
+  answers.push(decided);
+  return answers;
+}
+
+/** The person key reaches only taste capture and taste review, never output. */
+function expectPersonKeyOnlyWhereNeeded(answers: Array<Record<string, unknown>>) {
+  for (const call of calls) {
+    const path = new URL(call.url).pathname;
+    const carries =
+      path.endsWith("/runtime/taste-capture") ||
+      path.endsWith("/runtime/taste-review");
+    expect(call.personKey, `${call.method} ${path}`).toBe(carries ? KEY : null);
+    // Never in a URL, and in no body but key validation's own: telemetry,
+    // history, capture, and review bodies included.
+    expect(call.url).not.toContain(KEY);
+    if (path !== "/api/brandcode-mcp/keys/validate") {
+      expect(call.body, `${call.method} ${path}`).not.toContain(KEY);
+    }
+  }
+  for (const answer of answers) {
+    expect(JSON.stringify(answer)).not.toContain(KEY);
+  }
 }
 
 function isWriteCall(call: Recorded): boolean {
@@ -206,6 +295,7 @@ function isWriteCall(call: Recorded): boolean {
   return (
     call.method === "POST" &&
     (path.endsWith("/runtime/taste-capture") ||
+      path.endsWith("/runtime/taste-review") ||
       path.endsWith("/agent/history"))
   );
 }
@@ -228,6 +318,8 @@ function expectAudiences(read: string, write: string) {
     "GET /api/brand/hosted/acme/agent/history",
     "POST /api/brand/hosted/acme/agent/history",
     "POST /api/brand/hosted/acme/runtime/taste-capture",
+    "GET /api/brand/hosted/acme/runtime/taste-review",
+    "POST /api/brand/hosted/acme/runtime/taste-review",
   ]) {
     expect(seen, expected).toContain(expected);
   }
@@ -303,6 +395,33 @@ describe("hosted service-token audiences", () => {
       split.ucsReadServiceToken,
     ]);
     expectAudiences(split.ucsReadServiceToken, split.ucsWriteServiceToken);
+  });
+
+  it("lists taste reviews with the read token and decides with the write token", async () => {
+    await callTool(baseOptions(split), "review_taste", { action: "list" });
+    await callTool(baseOptions(split), "review_taste", {
+      action: "reject",
+      candidate_id: "hosted-taste-acme-1",
+      expected_text_sha256: TEXT_HASH,
+    });
+    expect(bearerFor("/api/brand/hosted/acme/runtime/taste-review", "GET")).toEqual([
+      split.ucsReadServiceToken,
+    ]);
+    expect(bearerFor("/api/brand/hosted/acme/runtime/taste-review", "POST")).toEqual([
+      split.ucsWriteServiceToken,
+    ]);
+  });
+
+  it("sends the person key only to taste capture and taste review, never in output or telemetry", async () => {
+    const answers = await exerciseEveryUcsCall(viaRouter(baseOptions(split)));
+    expect(
+      calls.filter((call) => call.personKey !== null).map((call) => `${call.method} ${new URL(call.url).pathname}`),
+    ).toEqual([
+      "POST /api/brand/hosted/acme/runtime/taste-capture",
+      "GET /api/brand/hosted/acme/runtime/taste-review",
+      "POST /api/brand/hosted/acme/runtime/taste-review",
+    ]);
+    expectPersonKeyOnlyWhereNeeded(answers);
   });
 
   it("sends the single token everywhere when no dedicated tokens are set", async () => {

@@ -4,7 +4,12 @@
 import type { BrandPackagePayload } from "../connectors/brandcode/types.js";
 import type { TasteGuidanceProjection } from "../connectors/brandcode/taste-guidance.js";
 
-export type BrandcodeMcpScope = "read" | "check" | "feedback" | "capture";
+export type BrandcodeMcpScope =
+  | "read"
+  | "check"
+  | "feedback"
+  | "capture"
+  | "review";
 
 export interface BrandcodeMcpAuthInfo {
   /** Full bearer token (redact in logs). */
@@ -32,7 +37,7 @@ export interface HostedBrandContext {
   ucsBaseUrl: string;
   /**
    * Write-audience service token. Send it only on hosted→UCS writes: taste
-   * capture and history POSTs (feedback, telemetry).
+   * capture, taste review decisions, and history POSTs (feedback, telemetry).
    */
   ucsServiceToken: string;
   /**
@@ -63,12 +68,12 @@ export interface HostedRuntimeOptions {
   ucsServiceToken: string;
   /**
    * Read-audience token (UCS BRANDCODE_MCP_READ_SERVICE_TOKEN): brand pull,
-   * key validation, history GET, taste guidance.
+   * key validation, history GET, taste guidance, taste review list.
    */
   ucsReadServiceToken?: string;
   /**
    * Write-audience token (UCS BRANDCODE_MCP_WRITE_SERVICE_TOKEN): taste
-   * capture, history POST.
+   * capture, taste review decisions, history POST.
    */
   ucsWriteServiceToken?: string;
   /** Environment. Controls which bearer prefix is accepted (bck_test_ vs bck_live_). */

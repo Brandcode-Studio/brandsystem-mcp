@@ -7,6 +7,7 @@ import {
   AuthError,
   buildDefaultValidator,
   buildUcsValidator,
+  isScope,
   isWellFormedKey,
   KeyValidationCache,
   resetDefaultKeyValidationCache,
@@ -88,8 +89,40 @@ describe("toolHasScope", () => {
     expect(toolHasScope("capture_taste", ["feedback"])).toBe(false);
     expect(toolHasScope("capture_taste", ["capture"])).toBe(true);
   });
+  it("review_taste requires explicit review scope", () => {
+    expect(toolHasScope("review_taste", ["review"])).toBe(true);
+    expect(toolHasScope("review_taste", ["read"])).toBe(false);
+    expect(toolHasScope("review_taste", ["read", "check", "feedback"])).toBe(false);
+  });
+  it("a capture-only key is denied review_taste (no fallthrough to capture)", () => {
+    expect(toolHasScope("review_taste", ["capture"])).toBe(false);
+    expect(toolHasScope("review_taste", ["read", "capture"])).toBe(false);
+  });
+  it("a review-only key is denied capture_taste and every read tool", () => {
+    expect(toolHasScope("capture_taste", ["review"])).toBe(false);
+    for (const tool of HOSTED_TOOL_ORDER.filter((t) => t !== "review_taste")) {
+      expect(toolHasScope(tool, ["review"]), tool).toBe(false);
+    }
+  });
   it("unknown tool rejects", () => {
     expect(toolHasScope("nonexistent_tool", ["read"])).toBe(false);
+  });
+  it("denies a tool whose requirement is not a known scope", () => {
+    const requirements = TOOL_SCOPE_REQUIREMENTS as Record<string, string>;
+    requirements.__test_unknown_scope_tool = "superuser";
+    try {
+      expect(
+        toolHasScope("__test_unknown_scope_tool", [
+          "read",
+          "check",
+          "feedback",
+          "capture",
+          "review",
+        ]),
+      ).toBe(false);
+    } finally {
+      delete requirements.__test_unknown_scope_tool;
+    }
   });
 
   it("covers every locked hosted tool for each key posture", () => {
@@ -98,7 +131,9 @@ describe("toolHasScope", () => {
       [...HOSTED_TOOL_ORDER].sort(),
     );
 
-    const matrix = (scopes: Array<"read" | "check" | "feedback" | "capture">) =>
+    const matrix = (
+      scopes: Array<"read" | "check" | "feedback" | "capture" | "review">,
+    ) =>
       Object.fromEntries(
         tools.map((tool) => [tool, toolHasScope(tool, scopes)]),
       );
@@ -113,6 +148,7 @@ describe("toolHasScope", () => {
       brand_check: false,
       brand_feedback: false,
       capture_taste: false,
+      review_taste: false,
     });
     expect(matrix(["check"])).toEqual({
       brand_runtime: false,
@@ -124,6 +160,7 @@ describe("toolHasScope", () => {
       brand_check: true,
       brand_feedback: false,
       capture_taste: false,
+      review_taste: false,
     });
     expect(matrix(["feedback"])).toEqual({
       brand_runtime: false,
@@ -135,6 +172,7 @@ describe("toolHasScope", () => {
       brand_check: false,
       brand_feedback: true,
       capture_taste: false,
+      review_taste: false,
     });
     expect(matrix(["capture"])).toEqual({
       brand_runtime: false,
@@ -146,6 +184,7 @@ describe("toolHasScope", () => {
       brand_check: false,
       brand_feedback: false,
       capture_taste: true,
+      review_taste: false,
     });
     expect(matrix(["read", "check", "feedback", "capture"])).toEqual({
       brand_runtime: true,
@@ -157,7 +196,45 @@ describe("toolHasScope", () => {
       brand_check: true,
       brand_feedback: true,
       capture_taste: true,
+      review_taste: false,
     });
+    expect(matrix(["review"])).toEqual({
+      brand_runtime: false,
+      brand_search: false,
+      brand_status: false,
+      list_brand_assets: false,
+      get_brand_asset: false,
+      brand_history: false,
+      brand_check: false,
+      brand_feedback: false,
+      capture_taste: false,
+      review_taste: true,
+    });
+    expect(matrix(["read", "check", "feedback", "capture", "review"])).toEqual({
+      brand_runtime: true,
+      brand_search: true,
+      brand_status: true,
+      list_brand_assets: true,
+      get_brand_asset: true,
+      brand_history: true,
+      brand_check: true,
+      brand_feedback: true,
+      capture_taste: true,
+      review_taste: true,
+    });
+  });
+});
+
+describe("isScope", () => {
+  it("accepts every scope this server understands, review included", () => {
+    for (const scope of ["read", "check", "feedback", "capture", "review"]) {
+      expect(isScope(scope), scope).toBe(true);
+    }
+  });
+  it("rejects unknown and malformed scopes", () => {
+    for (const value of ["superuser", "Review", "", " review", null, 1]) {
+      expect(isScope(value)).toBe(false);
+    }
   });
 });
 
@@ -407,6 +484,36 @@ describe("buildUcsValidator (UCS /api/brandcode-mcp/keys/validate)", () => {
         keyId: "bck_test_abcd1234",
         environment: "production",
         scopes: ["read"],
+        allowedSlugs: ["acme"],
+      }),
+    );
+    const validate = buildUcsValidator({ ucsServiceToken, environment: "staging" });
+    expect(await validate(STAGING_KEY)).toBeNull();
+  });
+
+  it("accepts a key that carries review scope", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        valid: true,
+        keyId: "bck_test_abcd1234",
+        environment: "staging",
+        scopes: ["read", "capture", "review"],
+        allowedSlugs: ["acme"],
+      }),
+    );
+    const validate = buildUcsValidator({ ucsServiceToken, environment: "staging" });
+    expect(await validate(STAGING_KEY)).toMatchObject({
+      scopes: ["read", "capture", "review"],
+    });
+  });
+
+  it("still rejects a validate payload with an unknown scope beside review", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        valid: true,
+        keyId: "bck_test_abcd1234",
+        environment: "staging",
+        scopes: ["read", "review", "approve_everything"],
         allowedSlugs: ["acme"],
       }),
     );

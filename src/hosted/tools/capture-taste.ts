@@ -4,6 +4,13 @@
  * Captures attribute-level taste judgments into UCS for review. This is a
  * hosted contribute action: it queues a candidate for human review and never
  * promotes canon.
+ *
+ * The person's own key is forwarded to Brandcode Studio in the person-key
+ * header so Studio can record who captured the item (it never trusts the
+ * request body for that). The classification fields (domain, origin,
+ * suggested_reach, workstream, batch_id, source_ref) are suggestions for the
+ * reviewer; Studio checks their shape and stores them with the capture, and
+ * none of them is ever served to agents as guidance.
  */
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -17,6 +24,9 @@ import { fenceUntrusted } from "../../lib/untrusted-text.js";
 import { enforceToolScope } from "../scope.js";
 import { describeUpstreamFailure } from "../upstream-errors.js";
 import type { HostedBrandContext } from "../types.js";
+
+/** Workstream and batch ids: lowercase kebab, 80 characters at most. */
+const KEBAB_ID_80 = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
 const paramsShape = {
   candidate_ref: z
@@ -81,6 +91,46 @@ const paramsShape = {
     .max(160)
     .optional()
     .describe("Optional AI-tool session identifier."),
+  domain: z
+    .enum(["design", "voice"])
+    .optional()
+    .describe(
+      "Optional review domain: design (layout, color, type, illustration, motion) or voice (copy, headlines, messaging). Routes the item to a reviewer who covers it.",
+    ),
+  origin: z
+    .enum(["client", "internal"])
+    .optional()
+    .describe(
+      "Optional source of the judgment: client (the brand's client said it) or internal (the team said it).",
+    ),
+  suggested_reach: z
+    .enum(["brand", "template", "project"])
+    .optional()
+    .describe(
+      "Optional suggested reach for the reviewer: brand (all of this brand's work), template (one workstream), or project (one batch). A reviewer sets the binding reach.",
+    ),
+  workstream: z
+    .string()
+    .regex(KEBAB_ID_80)
+    .optional()
+    .describe(
+      "Optional workstream id (lowercase kebab, at most 80 characters) the judgment belongs to, such as one template family.",
+    ),
+  batch_id: z
+    .string()
+    .regex(KEBAB_ID_80)
+    .optional()
+    .describe(
+      "Optional batch id (lowercase kebab, at most 80 characters) when the judgment is about one batch of work.",
+    ),
+  source_ref: z
+    .string()
+    .min(1)
+    .max(160)
+    .optional()
+    .describe(
+      "Optional short pointer to where the judgment came from, such as a comment thread or review round. At most 160 characters.",
+    ),
 };
 
 const ParamsSchema = z.object(paramsShape);
@@ -116,27 +166,48 @@ function buildPayload(
     turnId: input.turn_id,
     sessionId: input.session_id,
     actor: `brandcode-mcp:${context.auth.keyId}`,
+    ...(input.domain ? { domain: input.domain } : {}),
+    ...(input.origin ? { origin: input.origin } : {}),
+    ...(input.suggested_reach ? { suggestedReach: input.suggested_reach } : {}),
+    ...(input.workstream ? { workstream: input.workstream } : {}),
+    ...(input.batch_id ? { batchId: input.batch_id } : {}),
+    ...(input.source_ref ? { sourceRef: input.source_ref } : {}),
   };
+}
+
+/** What to tell the agent after a refusal, by refusal code. */
+function refusalNextStep(code: string): string {
+  switch (code) {
+    case "missing_reason":
+      return "Call capture_taste with a specific attribute_reason naming what worked or failed";
+    case "invalid_classification":
+      return "Retry with only the listed values for domain, origin, and suggested_reach, and lowercase kebab ids for workstream and batch_id";
+    case "capture_rate_limited":
+      return "This brand has reached its hourly capture limit; tell the person and try again later";
+    case "person_key_refused":
+      return "Tell the person Brandcode Studio did not accept their key for capture on this brand, and that the Brandcode admin can issue a current key";
+    case "sink_failed":
+      return "Retry in a moment. The capture was not recorded.";
+    default:
+      return "Check the brand slug and hosted capture authority, then retry";
+  }
 }
 
 function refusedResponse(
   context: HostedBrandContext,
   input: Params,
-  result: { code?: string; error?: string; message?: string },
+  result: { code?: string; error?: string; message?: string; status?: number },
 ) {
   // The refusal code is a short machine token; the free-text message is
   // upstream text and is fenced (flattened, capped, quoted) before it enters
   // the instruction channel.
   const code = sanitizeCode(result.code ?? result.error ?? "refused");
   return buildResponse({
-    what_happened: `UCS refused the taste capture for "${context.slug}": ${result.message ? fenceUntrusted(result.message, 200) : code}`,
-    next_steps: [
-      code === "missing_reason"
-        ? "Call capture_taste with a specific attribute_reason naming what worked or failed"
-        : "Check the brand slug and hosted capture authority, then retry",
-    ],
+    what_happened: `UCS refused the taste capture for "${context.slug}": ${result.message ? fenceUntrusted(result.message, 200) : code}. The capture was not recorded.`,
+    next_steps: [refusalNextStep(code)],
     data: {
       error: code,
+      ...(typeof result.status === "number" ? { upstream_status: result.status } : {}),
       brand: context.slug,
       candidate_ref: echoSafe(input.candidate_ref),
       untrusted_content_notice: CALLER_TEXT_NOTICE,
@@ -159,8 +230,9 @@ function upstreamErrorResponse(
   input: Params,
   err: BrandcodeClientError,
 ) {
-  // The hosted capture route accepts only this server's service token, so a
-  // 401/403 is the server's credential, never the caller's key.
+  // Refusals that concern the person's own key carry a code and come back
+  // as refusals (see parseRefusal). A 401/403 without a code is this
+  // server's service token, never the caller's key.
   const authError = err.status === 401 || err.status === 403;
   // The route answers an unknown brand with a JSON error. A 404 without one
   // (an HTML or platform page) means Studio has no such route deployed.
@@ -203,7 +275,7 @@ export function registerCaptureTaste(
 ) {
   server.tool(
     "capture_taste",
-    "Capture an attribute-level taste judgment into this hosted brand's review queue. Requires capture scope, candidate_ref, verdict, and attribute_reason. Queues for human review; never promotes canon.",
+    "Capture an attribute-level taste judgment into this hosted brand's review queue. Requires capture scope, candidate_ref, verdict, and attribute_reason. Optional domain, origin, suggested_reach, workstream, batch_id, and source_ref help route it to the right reviewer. Queues for human review; never promotes canon.",
     paramsShape,
     async (args) => {
       const scopeError = enforceToolScope("capture_taste", context);
@@ -218,13 +290,17 @@ export function registerCaptureTaste(
           context.slug,
           context.ucsServiceToken,
           buildPayload(parsed.data, context),
+          // The person's own key, so Studio can record who captured this.
+          { personKey: context.auth.token },
         );
         if (!result.ok) return refusedResponse(context, parsed.data, result);
 
         return buildResponse({
           what_happened: `Taste captured for review on "${context.slug}"${result.quarantined ? " (flagged for review — content matched an injection pattern)" : ""}. This is queued for a human to review — it has NOT been added to the brand.`,
           next_steps: [
-            "Review the captured taste signal in Brandcode Studio before promoting anything to canon",
+            context.auth.scopes.includes("review")
+              ? "A reviewer decides it next: list waiting captures with review_taste, or review it in Brandcode Studio. Nothing is promoted to canon"
+              : "Review the captured taste signal in Brandcode Studio before promoting anything to canon",
             "Capture more judgments to strengthen the brand's taste signal",
           ],
           data: {

@@ -99,23 +99,41 @@ export const TOOL_SCOPE_REQUIREMENTS: Record<string, BrandcodeMcpScope> = {
   brand_check: "check",
   brand_feedback: "feedback",
   capture_taste: "capture",
+  review_taste: "review",
 };
 
+/**
+ * True only when the key carries the exact scope the tool requires. Scopes
+ * do not imply one another: read does not grant check, capture does not grant
+ * review, and review does not grant capture. The switch is exhaustive over
+ * BrandcodeMcpScope and anything it does not name is denied, so a new scope
+ * can never fall through to an existing grant.
+ */
 export function toolHasScope(
   tool: string,
   scopes: BrandcodeMcpScope[],
 ): boolean {
   const required = TOOL_SCOPE_REQUIREMENTS[tool];
   if (!required) return false;
-  if (required === "read") return scopes.includes("read");
-  if (required === "check") {
-    return scopes.includes("check");
+  switch (required) {
+    case "read":
+      return scopes.includes("read");
+    case "check":
+      return scopes.includes("check");
+    case "feedback":
+      return scopes.includes("feedback");
+    case "capture":
+      // The hosted contribute tier; read/check/feedback are insufficient.
+      return scopes.includes("capture");
+    case "review":
+      // Deciding captures is its own grant; capture alone is insufficient.
+      return scopes.includes("review");
+    default: {
+      const unhandled: never = required;
+      void unhandled;
+      return false;
+    }
   }
-  if (required === "feedback") {
-    return scopes.includes("feedback");
-  }
-  // capture is the hosted contribute tier; read/check/feedback are insufficient.
-  return scopes.includes("capture");
 }
 
 export function tokenEnvironment(
@@ -282,12 +300,14 @@ export function buildDefaultValidator(environment: "staging" | "production") {
   };
 }
 
-function isScope(value: unknown): value is BrandcodeMcpScope {
+/** True when the value is a scope this server understands. */
+export function isScope(value: unknown): value is BrandcodeMcpScope {
   return (
     value === "read" ||
     value === "check" ||
     value === "feedback" ||
-    value === "capture"
+    value === "capture" ||
+    value === "review"
   );
 }
 

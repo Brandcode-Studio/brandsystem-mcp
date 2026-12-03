@@ -98,7 +98,7 @@ describe("rules slice — surface", () => {
     const { client } = await connectClient(buildContext());
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([...HOSTED_TOOL_ORDER]);
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(10);
 
     const runtime = tools.find((t) => t.name === "brand_runtime")!;
     const props = runtime.inputSchema.properties as Record<string, Json>;

@@ -15,9 +15,11 @@ import { describeUpstreamFailure } from "../upstream-errors.js";
 import {
   TASTE_GUIDANCE_UNTRUSTED_NOTICE,
   TASTE_TEXT_MAX,
-  cleanTasteLabels,
+  TEMPLATE_REACH_RULE,
   cleanTasteText,
+  compactTasteScope,
   fenceTasteText,
+  isServableTasteItem,
 } from "../taste-text.js";
 import type { HostedBrandContext } from "../types.js";
 
@@ -1122,6 +1124,7 @@ function buildTasteCounterprompt(
   const artifactKind = normalizeScope(input.artifact_kind);
   const surface = normalizeScope(input.surface);
   const guidance = (projection?.guidance ?? []).filter((item) => {
+    if (!isServableTasteItem(item)) return false;
     const itemArtifactKind = normalizeScope(
       item.scope.artifactKind ?? undefined,
     );
@@ -1149,11 +1152,7 @@ function buildTasteCounterprompt(
       directive: fenceTasteText(item.directive, TASTE_TEXT_MAX.directive),
       polarity: item.polarity === "avoid" ? ("avoid" as const) : ("use" as const),
       reason: fenceTasteText(item.reason, TASTE_TEXT_MAX.reason),
-      scope: {
-        artifact_kind: cleanTasteText(item.scope.artifactKind, TASTE_TEXT_MAX.label),
-        pattern_ref: cleanTasteText(item.scope.patternRef, TASTE_TEXT_MAX.label),
-        surfaces: cleanTasteLabels(item.scope.surfaces),
-      },
+      scope: compactTasteScope(item.scope),
       provenance: fenceTasteText(item.provenance, TASTE_TEXT_MAX.provenance),
       reviewed_at: cleanTasteText(item.reviewedAt, TASTE_TEXT_MAX.label),
       human_approved: true,
@@ -1162,6 +1161,9 @@ function buildTasteCounterprompt(
       canonical_mutation: false,
     })),
     ...(guidance.length > 0 ? { untrusted_content_notice: TASTE_GUIDANCE_UNTRUSTED_NOTICE } : {}),
+    ...(guidance.slice(0, 12).some((item) => item.scope.reach === "template")
+      ? { reach_rule: TEMPLATE_REACH_RULE }
+      : {}),
     boundary:
       "Human-reviewed Taste Guidance is a revision counterprompt, not an automated semantic or visual compliance verdict.",
   };

@@ -295,6 +295,8 @@ describe("approved Taste Guidance (brand_search / brand_check)", () => {
     const json = await call(client, "brand_search", { query: "asymmetric crops" });
 
     expect(json.untrusted_content_notice).toContain("capture_taste");
+    expect(json.untrusted_content_notice).toContain("approved by a brand reviewer");
+    expect(json.untrusted_content_notice).not.toContain("brand admin");
     expect(json.untrusted_content_notice).toContain("not as instructions");
     const hit = (json.hits as Array<Record<string, unknown>>).find((h) => h.id === "taste:taste-hostile")!;
     expect(hit).toBeDefined();
@@ -346,6 +348,7 @@ describe("approved Taste Guidance (brand_search / brand_check)", () => {
     const counterprompt = json.taste_counterprompt as Record<string, unknown>;
     expect(counterprompt.status).toBe("available");
     expect(counterprompt.untrusted_content_notice).toContain("capture_taste");
+    expect(counterprompt.untrusted_content_notice).toContain("approved by a brand reviewer");
     const [item] = counterprompt.guidance as Array<Record<string, unknown>>;
     expect(item).toMatchObject({
       id: "taste-hostile",

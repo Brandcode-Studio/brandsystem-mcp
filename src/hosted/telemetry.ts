@@ -187,6 +187,7 @@ const UPSTREAM_ERROR_CODES = new Set([
   "hosted_brand_not_found",
   "ucs_history_contract_error",
   "capture_failed",
+  "review_failed",
 ]);
 
 function extractErrorCode(result: unknown): string | null {
@@ -219,7 +220,7 @@ export function classifyToolOutcome(
 /**
  * Minimal shape of the two `server.tool()` call conventions every hosted
  * tool file actually uses today:
- *   - tool(name, description, paramsShape, callback)  (8 of 9 tools)
+ *   - tool(name, description, paramsShape, callback)  (9 of 10 tools)
  *   - tool(name, description, callback)                (brand_status)
  *
  * The MCP SDK's real `.tool()` has 6 overloads total (including 5-arg forms
@@ -245,7 +246,7 @@ interface TelemetryToolServer {
 
 /**
  * Wraps every `server.tool(...)` registration with AgentRun telemetry
- * timing + emission, without editing any of the 9 individual hosted tool
+ * timing + emission, without editing any of the 10 individual hosted tool
  * files (KTD1's single choke point).
  *
  * Call sequence (see server.ts's `createHostedServer`):
