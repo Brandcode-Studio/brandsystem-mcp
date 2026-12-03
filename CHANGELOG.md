@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- **Hosted `review_taste` (tool #10, `review` scope).** A named reviewer can list the hosted taste captures waiting for review and approve, defer, or reject one item per call from their MCP client. Every call carries the hosted service token plus the person's own key, and Brandcode Studio makes every authority decision (key, reviewer list, domain coverage, self-approval, text-hash precondition, hourly cap). Approve needs a reach (`brand`, `template`, or `project`); approvals become reviewed taste guidance, never canon. Capture text, labels, and notes come back quoted as data with a data-not-instructions notice, and responses never carry a key or key id.
+- **`capture_taste` classification.** Optional `domain`, `origin`, `suggested_reach`, `workstream`, `batch_id`, and `source_ref` route a capture to the right reviewer, and the person's own key is forwarded so Studio can record who captured it. Only a key Brandcode Studio's key store validated is forwarded: env-seeded staging keys (`BRANDCODE_MCP_TEST_KEYS`) are unknown to Studio, so they are never sent and their captures are still recorded, unverified.
+- **Approve only what was read.** A `review_taste` item whose text was cut to fit the list comes back with `truncated: true` and approve blocked as `text_too_long_for_review` (Studio refuses such an approve with the same code); it is decided in Brandcode Studio, where the full text is shown, and can still be deferred or rejected. `capture_taste` warns when an `attribute_reason` is too long to approve with `review_taste`.
+- **Reach on taste guidance.** `brand_runtime`, `brand_search`, and `brand_check` show `scope.reach`, `scope.workstream`, and `scope.template` when a reviewer set them, and say template-reach items apply only in their workstream. Project-reach items are never served.
+
+### Changed
+
+- **Hosted refusals carry their code.** Any non-2xx answer from a hosted taste route with `{ ok: false, code }` is handed back to the agent as a refusal it can act on; a codeless 401/403 still means the server's own credential.
+- **`toolHasScope` is an exhaustive switch** that denies anything it does not name, so a new scope can never fall through to an existing grant.
+- **`review_taste` follow-ups.** `self_approved` comes back as `null` when Brandcode Studio cannot tell who captured an item (capturer unknown), never as `false`. After an upstream error that can follow a write (a 5xx, coded or not, a timeout, or an unreadable answer) a decision says it may not have been recorded and to list again before retrying; a 4xx refusal still says nothing was decided, and a repeat defer says only that the item was already deferred. `capture_taste` caps `workstream` at 64 characters, the same as `review_taste`. An item whose text was changed for display (a link redacted, control or invisible characters removed) comes back with `text_altered: true` and approve marked blocked in the list as `text_altered_for_display` (advisory: Brandcode Studio enforces only the truncation block); it is decided in Brandcode Studio, and can still be deferred or rejected. Coded 5xx refusals from hosted taste routes count as upstream errors in telemetry.
+
 ## 0.18.1 (2026-11-20)
 
 Security patch. Upgrade recommended for anyone who connects to Brandcode Studio.

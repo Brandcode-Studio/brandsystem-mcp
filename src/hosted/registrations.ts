@@ -21,6 +21,7 @@ import { registerGetAsset, registerListAssets } from "./tools/assets.js";
 import { registerFeedback } from "./tools/feedback.js";
 import { registerCaptureTaste } from "./tools/capture-taste.js";
 import { registerHistory } from "./tools/history.js";
+import { registerReviewTaste } from "./tools/review-taste.js";
 import { HOSTED_TOOL_ORDER } from "./tool-order.mjs";
 
 // Single source of truth for HOSTED_TOOL_ORDER lives in ./tool-order.mjs (a
@@ -43,4 +44,5 @@ export function registerHostedTools(
   registerFeedback(server, context);
   registerCaptureTaste(server, context);
   registerHistory(server, context);
+  registerReviewTaste(server, context);
 }

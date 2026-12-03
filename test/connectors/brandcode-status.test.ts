@@ -100,6 +100,7 @@ describe("brand_brandcode_status tool", () => {
       "brand_feedback",
       "capture_taste",
       "brand_history",
+      "review_taste",
     ]);
     await cleanup();
   });

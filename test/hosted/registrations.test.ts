@@ -1,7 +1,7 @@
 /**
  * Locks the hosted MCP capability surface at the source-file level.
  *
- * The hosted trust posture depends on "the tool surface is exactly 9 tools."
+ * The hosted trust posture depends on "the tool surface is exactly 10 tools."
  * That claim is only meaningful if nothing can silently grow the surface from
  * inside an existing tool file — e.g. a second `server.tool(...)` call, or
  * (structurally identical for this purpose) a `mode` parameter that behaves
@@ -36,10 +36,13 @@ const HOSTED_TOOLS_DIR = fileURLToPath(
 /**
  * Expected `server.tool(` registration-call count per file under
  * src/hosted/tools/. This is the KNOWN, intentional shape as of the Phase 0
- * lock: every file registers exactly one tool except assets.ts, which
- * legitimately registers two (list_brand_assets + get_brand_asset). Adding a
- * file here requires deliberately deciding its expected count — that
- * friction is the point.
+ * lock and its addenda: every file registers exactly one tool except
+ * assets.ts, which legitimately registers two (list_brand_assets +
+ * get_brand_asset). Adding a file here requires deliberately deciding its
+ * expected count — that friction is the point. review-taste.ts is tool #10,
+ * the deliberately requested review write under its own `review` scope; its
+ * four actions (list, approve, defer, reject) are one capability under one
+ * scope, not four tools.
  */
 const EXPECTED_REGISTRATIONS_PER_FILE: Record<string, number> = {
   "runtime.ts": 1,
@@ -50,9 +53,10 @@ const EXPECTED_REGISTRATIONS_PER_FILE: Record<string, number> = {
   "feedback.ts": 1,
   "capture-taste.ts": 1,
   "history.ts": 1,
+  "review-taste.ts": 1,
 };
 
-const EXPECTED_HOSTED_TOOL_COUNT = 9;
+const EXPECTED_HOSTED_TOOL_COUNT = 10;
 
 /**
  * Counts `server.tool(` call sites in source text. Intentionally a plain
@@ -92,6 +96,21 @@ describe("hosted tool order — exact count lock", () => {
 
   it("has no duplicate tool names", () => {
     expect(new Set(HOSTED_TOOL_ORDER).size).toBe(HOSTED_TOOL_ORDER.length);
+  });
+
+  it("appends review_taste as entry 10, after the original nine", () => {
+    expect(HOSTED_TOOL_ORDER[9]).toBe("review_taste");
+    expect(HOSTED_TOOL_ORDER.slice(0, 9)).toEqual([
+      "brand_runtime",
+      "brand_search",
+      "brand_check",
+      "brand_status",
+      "list_brand_assets",
+      "get_brand_asset",
+      "brand_feedback",
+      "capture_taste",
+      "brand_history",
+    ]);
   });
 });
 

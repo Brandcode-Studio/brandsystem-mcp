@@ -40,7 +40,8 @@ Every key record must include:
 - brand slug binding;
 - key label or non-secret key id;
 - owner and support intake;
-- scopes: `read`, `check`, and/or `feedback`;
+- scopes: `read`, `check`, `feedback`, `capture`, and/or `review`;
+- for a `review` key: the one named person it belongs to;
 - rotation/review date or offboard condition;
 - last proof status and proof artifact link;
 - revocation path.
@@ -56,6 +57,8 @@ Grant the least privilege needed for the approved workflow.
 | `read` | `brand_runtime`, `brand_search`, `brand_status`, `list_brand_assets`, `get_brand_asset`, `brand_history` | Runtime reads, search, status, custody-safe asset access, redacted history |
 | `check` | `brand_check` | Draft validation and compliance checks |
 | `feedback` | `brand_feedback` | Append-only review input |
+| `capture` | `capture_taste` | Queue a taste judgment for human review |
+| `review` | `review_taste` | List queued taste captures and decide one named item per call |
 
 Recommended postures:
 
@@ -65,6 +68,36 @@ Recommended postures:
 | Check-enabled | `read,check` | Client drafts need `brand_check` |
 | Feedback-enabled | `read,feedback` or `read,check,feedback` | Client is approved to leave append-only review feedback |
 | Full proof | `read,check,feedback` | Operator smoke and controlled acceptance only |
+| Contributor | `read,check,feedback,capture` | Team member approved to queue taste captures |
+| Reviewer | `read,check,feedback,capture,review` | One named person approved to decide taste captures for one brand |
+
+### Review keys
+
+A `review` key is personal. Brandcode Studio issues it bound to one named
+person and exactly one brand slug, with an expiry of at most 90 days, and the
+person must also be on that brand's reviewer list in Brandcode Studio, which
+sets the domains they may decide and whether they may approve their own
+captures. Studio checks both on every `review_taste` call. Keep these rules:
+
+- Issue review keys only after the hosted MCP that understands the `review`
+  scope is deployed. An older hosted MCP rejects a key that carries a scope it
+  does not know, so the person would be locked out until it is.
+- Onboarding: add the person to the brand's reviewer list, issue a new key
+  with `review` (rotation cannot add a scope), deliver it through the usual
+  channel, have the person swap it into their MCP client and list what is
+  waiting, then revoke their previous key.
+- Offboarding: revoke the key and remove the person from the reviewer list.
+  Brandcode Studio refuses their next call at once; the hosted MCP's own key
+  cache can keep its local scope gate open for up to 30 seconds, and every
+  decision still goes through Studio.
+- Rejected captures return to the review queue after 30 days. Deferrals
+  always carry a number of days (7 by default).
+- An item whose text is too long to show in full in the review list comes
+  back with `truncated: true` and approve blocked as
+  `text_too_long_for_review`. It is approved in Brandcode Studio, or rejected
+  and captured again in shorter wording. `capture_taste` says so when an
+  `attribute_reason` is longer than 1000 characters.
+- Smoke proof lists only. Never decide a live item from a smoke run.
 
 Do not issue a broader key just to avoid a client setup question. Treat scope
 friction as product evidence for a future connector/client artifact.
@@ -153,6 +186,12 @@ dashboard or a reviewed API helper that reads from the temp file and never logs
 the body. Do not paste the value into a command that will be retained in shell
 history.
 
+Env-seeded keys are known only to the hosted server, never to Brandcode
+Studio's key store, so the hosted MCP never forwards one to Studio as the
+person's key. Their taste captures are recorded without a verified capturer
+while Studio still accepts that, and they cannot review. Use a key issued by
+Brandcode Studio for any capture or review proof.
+
 Required staging env:
 
 - `BRANDCODE_MCP_TEST_KEYS` with `token:slug:scopes` entries separated by `|`;
@@ -233,12 +272,12 @@ Minimum pass bar:
 - `ok: true`;
 - `status: "pass"`;
 - `fail: 0`;
-- locked 8-tool order passes;
+- locked 10-tool order passes;
 - expected brand slug is reported;
 - `brand_status.rate_limits.status` is `active_durable_shared` on hosted
   handoff routes;
-- read-only key receives structured `insufficient_scope` for `brand_check` and
-  `brand_feedback`;
+- read-only key receives structured `insufficient_scope` for `brand_check`,
+  `brand_feedback`, `capture_taste`, and `review_taste` (list only);
 - approved full/check key can call `brand_check`;
 - feedback append is recorded or intentionally skipped with a named reason;
 - package-safe asset proof passes, or a custody blocker is named before
@@ -326,7 +365,7 @@ Client proof rules:
   "endpoint": "https://mcp.staging.brandcode.studio/{slug}",
   "brand_status_called": true,
   "get_brand_asset_called": true,
-  "implemented_tool_count": 8,
+  "implemented_tool_count": 10,
   "rate_limit_status": "active_durable_shared",
   "asset_delivery_posture": "package_safe",
   "safe_for_mcp": true,

@@ -3,7 +3,7 @@
  * createHostedServer() (src/hosted/server.ts) via wrapServerWithTelemetry()
  * (src/hosted/telemetry.ts). See test/hosted/telemetry.test.ts for
  * emitAgentRunRecord()'s own unit contract; this file proves the wrapper is
- * actually attached to every one of the 9 locked hosted tools and that it
+ * actually attached to every one of the 10 locked hosted tools and that it
  * never blocks or alters a tool's real MCP response.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -29,7 +29,7 @@ function buildAuth(
   return {
     token: "bck_test_acme",
     keyId: "bck_test_acme",
-    scopes: ["read", "check", "feedback", "capture"],
+    scopes: ["read", "check", "feedback", "capture", "review"],
     allowedSlugs: ["acme"],
     environment: "staging",
     ...overrides,
@@ -72,7 +72,7 @@ function buildContext(
   };
 }
 
-/** Minimal per-tool arguments that let each of the 9 hosted tools dispatch
+/** Minimal per-tool arguments that let each of the 10 hosted tools dispatch
  *  successfully against the fixture context above. */
 const TOOL_ARGS: Record<string, Record<string, unknown>> = {
   brand_runtime: {},
@@ -88,6 +88,7 @@ const TOOL_ARGS: Record<string, Record<string, unknown>> = {
     attribute_reason: "Coverage probe reason long enough to pass validation.",
   },
   brand_history: {},
+  review_taste: { action: "list" },
 };
 
 /** Default OK body shared by this file's stubOkFetch() call sites (a generic
@@ -111,9 +112,9 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("wrapServerWithTelemetry coverage — all 9 locked hosted tools", () => {
-  it("HOSTED_TOOL_ORDER has exactly the 9 tools this coverage test exercises", () => {
-    expect(HOSTED_TOOL_ORDER).toHaveLength(9);
+describe("wrapServerWithTelemetry coverage — all 10 locked hosted tools", () => {
+  it("HOSTED_TOOL_ORDER has exactly the 10 tools this coverage test exercises", () => {
+    expect(HOSTED_TOOL_ORDER).toHaveLength(10);
     for (const tool of HOSTED_TOOL_ORDER) {
       expect(TOOL_ARGS).toHaveProperty(tool);
     }
@@ -271,7 +272,7 @@ describe("wrapServerWithTelemetry — outcome classification at the server bound
   });
 
   it("classifies a thrown tool exception as outcome tool_error and still rethrows to the MCP client", async () => {
-    // None of the 9 real hosted tool handlers throw — they all funnel
+    // None of the 10 real hosted tool handlers throw — they all funnel
     // failures through buildResponse(). Exercise the wrapper's catch{}
     // classification branch directly against a synthetic throwing tool
     // registered through the same wrapServerWithTelemetry() choke point, so

@@ -174,6 +174,12 @@ export async function emitAgentRunRecord(
  * auth-boundary error code hosted tools return (see scope.ts); everything
  * else with an `error` key that came from a UCS/fetch failure is
  * upstream_error, and any other `error` key is a generic tool_error.
+ *
+ * A coded refusal from a hosted taste route carries Studio's own code as
+ * `error` and its HTTP status as `upstream_status`. A 4xx refusal is Studio
+ * saying no (tool_error); a 5xx is Studio failing, such as a store it could
+ * not write (sink_failed, review_failed, review_unavailable), so any
+ * `upstream_status` of 500 or more is upstream_error whatever the code.
  */
 const AUTH_ERROR_CODES = new Set(["insufficient_scope"]);
 
@@ -187,9 +193,12 @@ const UPSTREAM_ERROR_CODES = new Set([
   "hosted_brand_not_found",
   "ucs_history_contract_error",
   "capture_failed",
+  "review_failed",
 ]);
 
-function extractErrorCode(result: unknown): string | null {
+function extractError(
+  result: unknown,
+): { code: string; upstreamStatus: number | null } | null {
   if (!result || typeof result !== "object") return null;
   const content = (result as { content?: unknown }).content;
   if (!Array.isArray(content) || content.length === 0) return null;
@@ -200,7 +209,15 @@ function extractErrorCode(result: unknown): string | null {
   try {
     const parsed = JSON.parse(first.text) as Record<string, unknown>;
     const error = parsed.error;
-    return typeof error === "string" ? error : null;
+    if (typeof error !== "string") return null;
+    const upstreamStatus = parsed.upstream_status;
+    return {
+      code: error,
+      upstreamStatus:
+        typeof upstreamStatus === "number" && Number.isFinite(upstreamStatus)
+          ? upstreamStatus
+          : null,
+    };
   } catch {
     return null;
   }
@@ -209,17 +226,20 @@ function extractErrorCode(result: unknown): string | null {
 export function classifyToolOutcome(
   result: unknown,
 ): AgentRunRecordInput["outcome"] {
-  const errorCode = extractErrorCode(result);
-  if (!errorCode) return "ok";
-  if (AUTH_ERROR_CODES.has(errorCode)) return "auth_error";
-  if (UPSTREAM_ERROR_CODES.has(errorCode)) return "upstream_error";
+  const error = extractError(result);
+  if (!error) return "ok";
+  if (AUTH_ERROR_CODES.has(error.code)) return "auth_error";
+  if (UPSTREAM_ERROR_CODES.has(error.code)) return "upstream_error";
+  if (error.upstreamStatus !== null && error.upstreamStatus >= 500) {
+    return "upstream_error";
+  }
   return "tool_error";
 }
 
 /**
  * Minimal shape of the two `server.tool()` call conventions every hosted
  * tool file actually uses today:
- *   - tool(name, description, paramsShape, callback)  (8 of 9 tools)
+ *   - tool(name, description, paramsShape, callback)  (9 of 10 tools)
  *   - tool(name, description, callback)                (brand_status)
  *
  * The MCP SDK's real `.tool()` has 6 overloads total (including 5-arg forms
@@ -245,7 +265,7 @@ interface TelemetryToolServer {
 
 /**
  * Wraps every `server.tool(...)` registration with AgentRun telemetry
- * timing + emission, without editing any of the 9 individual hosted tool
+ * timing + emission, without editing any of the 10 individual hosted tool
  * files (KTD1's single choke point).
  *
  * Call sequence (see server.ts's `createHostedServer`):

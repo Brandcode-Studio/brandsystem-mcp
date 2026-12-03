@@ -29,8 +29,8 @@ export function createHostedServer(context: HostedBrandContext): McpServer {
     { maxToolInputElements: HOSTED_MAX_TOOL_INPUT_ELEMENTS },
   );
   // Single choke point for AgentRun telemetry: every tool registered below
-  // goes through the wrapped `server.tool`, so each of the 9 locked hosted
-  // tools gets timed + emits a telemetry record without any of the 9
+  // goes through the wrapped `server.tool`, so each of the 10 locked hosted
+  // tools gets timed + emits a telemetry record without any of the 10
   // individual tool files knowing telemetry exists.
   wrapServerWithTelemetry(server, context);
   registerHostedTools(server, context);

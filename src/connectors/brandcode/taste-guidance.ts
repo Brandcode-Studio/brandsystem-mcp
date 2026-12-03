@@ -19,6 +19,15 @@ export type TasteGuidanceItem = {
     artifactKind: string | null;
     patternRef: string | null;
     surfaces: string[];
+    /**
+     * Reach a reviewer approved the item at, present only when set:
+     * "brand" applies to all of this brand's work, "template" only within
+     * `workstream` (and `template`, when named). Project-reach approvals are
+     * never served as guidance.
+     */
+    reach?: "brand" | "template" | "project" | null;
+    workstream?: string | null;
+    template?: string | null;
   };
   provenance: string;
   reviewedBy: "brand-admin";

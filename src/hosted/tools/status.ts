@@ -22,7 +22,11 @@ import type {
 interface ToolImplementationEntry {
   tool: string;
   implementation: "real" | "stub";
-  write_behavior: "read-only" | "append-only" | "review-queue";
+  write_behavior:
+    | "read-only"
+    | "append-only"
+    | "review-queue"
+    | "review-decision";
 }
 
 const TOOL_IMPLEMENTATION_MATRIX: ToolImplementationEntry[] = [
@@ -35,6 +39,7 @@ const TOOL_IMPLEMENTATION_MATRIX: ToolImplementationEntry[] = [
   { tool: "brand_feedback", implementation: "real", write_behavior: "append-only" },
   { tool: "capture_taste", implementation: "real", write_behavior: "review-queue" },
   { tool: "brand_history", implementation: "real", write_behavior: "read-only" },
+  { tool: "review_taste", implementation: "real", write_behavior: "review-decision" },
 ];
 
 function isRecord(v: unknown): v is Record<string, unknown> {

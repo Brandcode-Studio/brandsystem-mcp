@@ -6,6 +6,8 @@
  *   1. options.validateToken — explicit injection (tests).
  *   2. buildDefaultValidator — local env-seeded keys, only in staging and
  *      only when BRANDCODE_MCP_TEST_KEYS is set. Never honored in production.
+ *      Studio has never seen these keys, so they are never forwarded to it
+ *      as the person's key (studioPersonKey).
  *   3. buildUcsValidator — the production path: POST the key to the UCS
  *      `/api/brandcode-mcp/keys/validate` endpoint with the hosted service
  *      token and map the response onto BrandcodeMcpAuthInfo.
@@ -99,23 +101,41 @@ export const TOOL_SCOPE_REQUIREMENTS: Record<string, BrandcodeMcpScope> = {
   brand_check: "check",
   brand_feedback: "feedback",
   capture_taste: "capture",
+  review_taste: "review",
 };
 
+/**
+ * True only when the key carries the exact scope the tool requires. Scopes
+ * do not imply one another: read does not grant check, capture does not grant
+ * review, and review does not grant capture. The switch is exhaustive over
+ * BrandcodeMcpScope and anything it does not name is denied, so a new scope
+ * can never fall through to an existing grant.
+ */
 export function toolHasScope(
   tool: string,
   scopes: BrandcodeMcpScope[],
 ): boolean {
   const required = TOOL_SCOPE_REQUIREMENTS[tool];
   if (!required) return false;
-  if (required === "read") return scopes.includes("read");
-  if (required === "check") {
-    return scopes.includes("check");
+  switch (required) {
+    case "read":
+      return scopes.includes("read");
+    case "check":
+      return scopes.includes("check");
+    case "feedback":
+      return scopes.includes("feedback");
+    case "capture":
+      // The hosted contribute tier; read/check/feedback are insufficient.
+      return scopes.includes("capture");
+    case "review":
+      // Deciding captures is its own grant; capture alone is insufficient.
+      return scopes.includes("review");
+    default: {
+      const unhandled: never = required;
+      void unhandled;
+      return false;
+    }
   }
-  if (required === "feedback") {
-    return scopes.includes("feedback");
-  }
-  // capture is the hosted contribute tier; read/check/feedback are insufficient.
-  return scopes.includes("capture");
 }
 
 export function tokenEnvironment(
@@ -202,6 +222,7 @@ export class KeyValidationCache implements KeyValidationCacheLike {
           scopes: [...info.scopes],
           allowedSlugs: [...info.allowedSlugs],
           environment: info.environment,
+          ...(info.keySource ? { keySource: info.keySource } : {}),
         }
       : null;
     this.entries.delete(key);
@@ -278,16 +299,33 @@ export function buildDefaultValidator(environment: "staging" | "production") {
       scopes: [...scopes],
       allowedSlugs: [...slugs],
       environment,
+      // Brandcode Studio has never seen this key, so it is never forwarded
+      // to Studio as the person's key (see studioPersonKey).
+      keySource: "env",
     };
   };
 }
 
-function isScope(value: unknown): value is BrandcodeMcpScope {
+/**
+ * The person's own key to send to Brandcode Studio in the person-key header
+ * (taste capture and taste review), or undefined when Studio cannot resolve
+ * it. Only a key that Studio's key store validated is forwarded. An
+ * env-seeded staging key is unknown to Studio, so forwarding it would only
+ * make Studio refuse the call (person_key_refused) where it would otherwise
+ * record an unverified capture; review refuses it either way.
+ */
+export function studioPersonKey(auth: BrandcodeMcpAuthInfo): string | undefined {
+  return auth.keySource === "ucs" ? auth.token : undefined;
+}
+
+/** True when the value is a scope this server understands. */
+export function isScope(value: unknown): value is BrandcodeMcpScope {
   return (
     value === "read" ||
     value === "check" ||
     value === "feedback" ||
-    value === "capture"
+    value === "capture" ||
+    value === "review"
   );
 }
 
@@ -432,6 +470,7 @@ export function buildUcsValidator(opts: {
         scopes: ok.scopes,
         allowedSlugs: ok.allowedSlugs,
         environment: ok.environment,
+        keySource: "ucs",
       },
     };
   };

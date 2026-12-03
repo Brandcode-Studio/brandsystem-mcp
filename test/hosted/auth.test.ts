@@ -7,9 +7,11 @@ import {
   AuthError,
   buildDefaultValidator,
   buildUcsValidator,
+  isScope,
   isWellFormedKey,
   KeyValidationCache,
   resetDefaultKeyValidationCache,
+  studioPersonKey,
   TOOL_SCOPE_REQUIREMENTS,
 } from "../../src/hosted/auth.js";
 
@@ -88,8 +90,40 @@ describe("toolHasScope", () => {
     expect(toolHasScope("capture_taste", ["feedback"])).toBe(false);
     expect(toolHasScope("capture_taste", ["capture"])).toBe(true);
   });
+  it("review_taste requires explicit review scope", () => {
+    expect(toolHasScope("review_taste", ["review"])).toBe(true);
+    expect(toolHasScope("review_taste", ["read"])).toBe(false);
+    expect(toolHasScope("review_taste", ["read", "check", "feedback"])).toBe(false);
+  });
+  it("a capture-only key is denied review_taste (no fallthrough to capture)", () => {
+    expect(toolHasScope("review_taste", ["capture"])).toBe(false);
+    expect(toolHasScope("review_taste", ["read", "capture"])).toBe(false);
+  });
+  it("a review-only key is denied capture_taste and every read tool", () => {
+    expect(toolHasScope("capture_taste", ["review"])).toBe(false);
+    for (const tool of HOSTED_TOOL_ORDER.filter((t) => t !== "review_taste")) {
+      expect(toolHasScope(tool, ["review"]), tool).toBe(false);
+    }
+  });
   it("unknown tool rejects", () => {
     expect(toolHasScope("nonexistent_tool", ["read"])).toBe(false);
+  });
+  it("denies a tool whose requirement is not a known scope", () => {
+    const requirements = TOOL_SCOPE_REQUIREMENTS as Record<string, string>;
+    requirements.__test_unknown_scope_tool = "superuser";
+    try {
+      expect(
+        toolHasScope("__test_unknown_scope_tool", [
+          "read",
+          "check",
+          "feedback",
+          "capture",
+          "review",
+        ]),
+      ).toBe(false);
+    } finally {
+      delete requirements.__test_unknown_scope_tool;
+    }
   });
 
   it("covers every locked hosted tool for each key posture", () => {
@@ -98,7 +132,9 @@ describe("toolHasScope", () => {
       [...HOSTED_TOOL_ORDER].sort(),
     );
 
-    const matrix = (scopes: Array<"read" | "check" | "feedback" | "capture">) =>
+    const matrix = (
+      scopes: Array<"read" | "check" | "feedback" | "capture" | "review">,
+    ) =>
       Object.fromEntries(
         tools.map((tool) => [tool, toolHasScope(tool, scopes)]),
       );
@@ -113,6 +149,7 @@ describe("toolHasScope", () => {
       brand_check: false,
       brand_feedback: false,
       capture_taste: false,
+      review_taste: false,
     });
     expect(matrix(["check"])).toEqual({
       brand_runtime: false,
@@ -124,6 +161,7 @@ describe("toolHasScope", () => {
       brand_check: true,
       brand_feedback: false,
       capture_taste: false,
+      review_taste: false,
     });
     expect(matrix(["feedback"])).toEqual({
       brand_runtime: false,
@@ -135,6 +173,7 @@ describe("toolHasScope", () => {
       brand_check: false,
       brand_feedback: true,
       capture_taste: false,
+      review_taste: false,
     });
     expect(matrix(["capture"])).toEqual({
       brand_runtime: false,
@@ -146,6 +185,7 @@ describe("toolHasScope", () => {
       brand_check: false,
       brand_feedback: false,
       capture_taste: true,
+      review_taste: false,
     });
     expect(matrix(["read", "check", "feedback", "capture"])).toEqual({
       brand_runtime: true,
@@ -157,7 +197,45 @@ describe("toolHasScope", () => {
       brand_check: true,
       brand_feedback: true,
       capture_taste: true,
+      review_taste: false,
     });
+    expect(matrix(["review"])).toEqual({
+      brand_runtime: false,
+      brand_search: false,
+      brand_status: false,
+      list_brand_assets: false,
+      get_brand_asset: false,
+      brand_history: false,
+      brand_check: false,
+      brand_feedback: false,
+      capture_taste: false,
+      review_taste: true,
+    });
+    expect(matrix(["read", "check", "feedback", "capture", "review"])).toEqual({
+      brand_runtime: true,
+      brand_search: true,
+      brand_status: true,
+      list_brand_assets: true,
+      get_brand_asset: true,
+      brand_history: true,
+      brand_check: true,
+      brand_feedback: true,
+      capture_taste: true,
+      review_taste: true,
+    });
+  });
+});
+
+describe("isScope", () => {
+  it("accepts every scope this server understands, review included", () => {
+    for (const scope of ["read", "check", "feedback", "capture", "review"]) {
+      expect(isScope(scope), scope).toBe(true);
+    }
+  });
+  it("rejects unknown and malformed scopes", () => {
+    for (const value of ["superuser", "Review", "", " review", null, 1]) {
+      expect(isScope(value)).toBe(false);
+    }
   });
 });
 
@@ -291,6 +369,38 @@ describe("buildDefaultValidator (env-seeded staging keys)", () => {
     const v = buildDefaultValidator("staging");
     expect(await v("bck_test_unknown")).toBeNull();
   });
+
+  it("marks env-seeded keys so they are never forwarded to Brandcode Studio", async () => {
+    const v = buildDefaultValidator("staging");
+    const info = await v("bck_test_primary");
+    expect(info!.keySource).toBe("env");
+    expect(studioPersonKey(info!)).toBeUndefined();
+  });
+
+  it("does not forward a well-formed env-seeded key either", async () => {
+    process.env.BRANDCODE_MCP_TEST_KEYS = `${STAGING_KEY}:acme:read,capture,review`;
+    const info = await buildDefaultValidator("staging")(STAGING_KEY);
+    expect(info).toMatchObject({ keySource: "env", scopes: ["read", "capture", "review"] });
+    expect(studioPersonKey(info!)).toBeUndefined();
+  });
+});
+
+describe("studioPersonKey", () => {
+  const base = {
+    token: STAGING_KEY,
+    keyId: "bck_test_abcd1234",
+    scopes: ["capture" as const],
+    allowedSlugs: ["acme"],
+    environment: "staging" as const,
+  };
+
+  it("forwards only a key Brandcode Studio's key store validated", () => {
+    expect(studioPersonKey({ ...base, keySource: "ucs" })).toBe(STAGING_KEY);
+    expect(studioPersonKey({ ...base, keySource: "env" })).toBeUndefined();
+    // An injected validator that says nothing about the key is not trusted
+    // to have a key Studio can resolve.
+    expect(studioPersonKey(base)).toBeUndefined();
+  });
 });
 
 describe("buildUcsValidator (UCS /api/brandcode-mcp/keys/validate)", () => {
@@ -337,6 +447,7 @@ describe("buildUcsValidator (UCS /api/brandcode-mcp/keys/validate)", () => {
       scopes: ["read", "check"],
       allowedSlugs: ["acme", "pendium"],
       environment: "staging",
+      keySource: "ucs",
     });
 
     // Correct endpoint, caller auth header, body carries the token (never the slug).
@@ -407,6 +518,36 @@ describe("buildUcsValidator (UCS /api/brandcode-mcp/keys/validate)", () => {
         keyId: "bck_test_abcd1234",
         environment: "production",
         scopes: ["read"],
+        allowedSlugs: ["acme"],
+      }),
+    );
+    const validate = buildUcsValidator({ ucsServiceToken, environment: "staging" });
+    expect(await validate(STAGING_KEY)).toBeNull();
+  });
+
+  it("accepts a key that carries review scope", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        valid: true,
+        keyId: "bck_test_abcd1234",
+        environment: "staging",
+        scopes: ["read", "capture", "review"],
+        allowedSlugs: ["acme"],
+      }),
+    );
+    const validate = buildUcsValidator({ ucsServiceToken, environment: "staging" });
+    expect(await validate(STAGING_KEY)).toMatchObject({
+      scopes: ["read", "capture", "review"],
+    });
+  });
+
+  it("still rejects a validate payload with an unknown scope beside review", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        valid: true,
+        keyId: "bck_test_abcd1234",
+        environment: "staging",
+        scopes: ["read", "review", "approve_everything"],
         allowedSlugs: ["acme"],
       }),
     );
@@ -492,6 +633,17 @@ describe("buildUcsValidator — pre-UCS amplification guards", () => {
     expect(first).toMatchObject({ keyId: "bck_test_abcd1234", token: STAGING_KEY });
     expect(second).toEqual(first);
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the key source on a cached hit, so a cached key is still forwarded", async () => {
+    fetchMock.mockResolvedValueOnce(validBody());
+    const cache = new KeyValidationCache();
+    const validate = buildUcsValidator({ ucsServiceToken, environment: "staging", cache });
+    await validate(STAGING_KEY);
+    const cached = await validate(STAGING_KEY);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(cached!.keySource).toBe("ucs");
+    expect(studioPersonKey(cached!)).toBe(STAGING_KEY);
   });
 
   it("caches negative results (valid: false) so repeated bad keys cost UCS once", async () => {
@@ -661,6 +813,7 @@ describe("authorizeRequest validator selection", () => {
       allowedSlugs: ["acme"],
       environment: "staging",
       scopes: ["read"],
+      keySource: "env",
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });

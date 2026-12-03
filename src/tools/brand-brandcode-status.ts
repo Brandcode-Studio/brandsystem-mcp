@@ -17,6 +17,7 @@ const BRANDCODE_MCP_TOOL_SURFACE = [
   "brand_feedback",
   "capture_taste",
   "brand_history",
+  "review_taste",
 ] as const;
 
 function getBrandcodeMcpUrl(slug: string): string {

@@ -24,4 +24,5 @@ export const HOSTED_TOOL_ORDER = /** @type {const} */ ([
   "brand_feedback",
   "capture_taste",
   "brand_history",
+  "review_taste",
 ]);

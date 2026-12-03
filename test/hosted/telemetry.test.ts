@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
+  classifyToolOutcome,
   emitAgentRunRecord,
   type AgentRunRecordInput,
 } from "../../src/hosted/telemetry.js";
@@ -246,5 +247,44 @@ describe("emitAgentRunRecord — outcome mapping", () => {
     const [, init] = fetchMock.mock.calls[0];
     const body = JSON.parse(String((init as RequestInit).body));
     expect(JSON.stringify(body)).toContain("boom detail");
+  });
+});
+
+describe("classifyToolOutcome — coded refusals", () => {
+  const result = (data: Record<string, unknown>) => ({
+    content: [{ type: "text", text: JSON.stringify(data) }],
+  });
+
+  it("counts a coded 5xx refusal as upstream_error, whatever its code", () => {
+    // Studio's store could not be written: a failure upstream, not the tool's.
+    expect(classifyToolOutcome(result({ error: "sink_failed", upstream_status: 500 }))).toBe(
+      "upstream_error",
+    );
+    expect(
+      classifyToolOutcome(result({ error: "review_unavailable", upstream_status: 503 })),
+    ).toBe("upstream_error");
+  });
+
+  it("keeps a coded 4xx refusal, or a code with no upstream status, as tool_error", () => {
+    expect(
+      classifyToolOutcome(result({ error: "domain_not_covered", upstream_status: 403 })),
+    ).toBe("tool_error");
+    expect(
+      classifyToolOutcome(result({ error: "capture_rate_limited", upstream_status: 429 })),
+    ).toBe("tool_error");
+    expect(classifyToolOutcome(result({ error: "invalid_arguments" }))).toBe("tool_error");
+    expect(
+      classifyToolOutcome(result({ error: "sink_failed", upstream_status: "500" })),
+    ).toBe("tool_error");
+  });
+
+  it("keeps auth and known upstream codes, and a result without error, as before", () => {
+    expect(
+      classifyToolOutcome(result({ error: "insufficient_scope", upstream_status: 503 })),
+    ).toBe("auth_error");
+    expect(classifyToolOutcome(result({ error: "capture_failed", upstream_status: 404 }))).toBe(
+      "upstream_error",
+    );
+    expect(classifyToolOutcome(result({ ok: true, upstream_status: 500 }))).toBe("ok");
   });
 });
