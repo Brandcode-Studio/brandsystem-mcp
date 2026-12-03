@@ -8,6 +8,9 @@ defer public `@brandcode/mcp` package/source distribution
 **Release posture:** no public release, npm publish, package listing, MCP
 directory submission, public listing metadata, production launch claim, or
 public source/license posture change until Jason explicitly approves.
+**Hosted staging:** retired on 2026-12-03. `mcp.staging.brandcode.studio`
+no longer serves requests, so `https://mcp.brandcode.studio/{slug}` is the
+only hosted endpoint. Staging endpoints and proofs below are kept as history.
 
 ## Executive Readout
 
@@ -39,9 +42,9 @@ issuance:
 - The brand has a hosted Brandcode runtime package available through the
   Brandcode Studio hosted package route.
 - The intended MCP route is brand-scoped:
-  `https://mcp.staging.brandcode.studio/{slug}` for staging proof or
   `https://mcp.brandcode.studio/{slug}` for production access after explicit
-  approval.
+  approval. The staging route `https://mcp.staging.brandcode.studio/{slug}`
+  was retired on 2026-12-03.
 - The client understands that v0.1 limited-client access is hosted
   pre-release, not public availability.
 - The client understands source/package access is not part of the v0.1
@@ -56,11 +59,12 @@ private URL.
 
 ## Endpoint Posture
 
-Use staging first unless Jason explicitly approves production-client access.
+The hosted staging endpoint was retired on 2026-12-03, so hosted access now
+means production, which still needs explicit approval for each client.
 
 | Endpoint | Use when | Key prefix | Required proof |
 | --- | --- | --- | --- |
-| `https://mcp.staging.brandcode.studio/{slug}` | Operator smoke, client setup rehearsal, pre-release acceptance | `bck_test_` | Hosted smoke passes with the client slug and scoped test keys |
+| `https://mcp.staging.brandcode.studio/{slug}` (retired 2026-12-03) | No longer serves requests; rehearse on a self-run server with `BRANDCODE_MCP_ENV=staging` | `bck_test_` | None |
 | `https://mcp.brandcode.studio/{slug}` | Jason-approved limited production client access | `bck_live_` | Fresh production smoke passes after env/key setup and before handoff |
 
 Staging proof may validate readiness, client instructions, and custody, but it
@@ -127,15 +131,16 @@ does not stand in for client-specific readiness.
 Required command shape:
 
 ```bash
-BRANDCODE_MCP_SMOKE_URL="https://mcp.staging.brandcode.studio/{slug}" \
-BRANDCODE_MCP_SMOKE_FULL_KEY="bck_test_..." \
-BRANDCODE_MCP_SMOKE_READ_KEY="bck_test_..." \
+BRANDCODE_MCP_SMOKE_URL="https://mcp.brandcode.studio/{slug}" \
+BRANDCODE_MCP_SMOKE_FULL_KEY="bck_live_..." \
+BRANDCODE_MCP_SMOKE_READ_KEY="bck_live_..." \
 BRANDCODE_MCP_SMOKE_ASSET_ID="brandcode:logo:c5-logomark-red.svg" \
 npm run smoke:hosted-mcp -- --json
 ```
 
-For production, use the production endpoint and `bck_live_` keys only after
-Jason approves production access for that client/brand.
+This is the production endpoint, so run it only after production access is
+approved for that client/brand. The hosted staging endpoint used for
+`bck_test_` rehearsal was retired on 2026-12-03.
 
 Minimum acceptance:
 
@@ -242,7 +247,7 @@ For v0.1 limited-client work, do not:
 Allowed in limited-client lanes:
 
 - client-specific readiness docs and runbooks;
-- staging smoke proof;
+- staging smoke proof on a self-run server (hosted staging was retired);
 - production smoke proof only after Jason approves production access;
 - key-scope planning and redacted key-operation records;
 - support/deletion/export intake routing;

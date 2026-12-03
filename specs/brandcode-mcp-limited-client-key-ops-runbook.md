@@ -8,6 +8,9 @@ package/source distribution for v0.1 limited-client work
 **Release posture:** no public release, npm publish, package metadata,
 directory submission, public listing copy, or production client key issuance
 without explicit Jason approval.
+**Hosted staging:** retired on 2026-12-03. `mcp.staging.brandcode.studio`
+no longer serves requests, so `https://mcp.brandcode.studio/{slug}` is the
+only hosted endpoint. Staging endpoints and proofs below are kept as history.
 
 ## Operator Summary
 
@@ -19,6 +22,9 @@ keys without printing or committing secrets.
 Use staging-only `bck_test_` keys for rehearsal, client setup proof, and
 internal acceptance. Use production `bck_live_` keys only after Jason approves
 the exact client, brand slug, endpoint posture, and production handoff.
+
+The hosted staging deployment was retired on 2026-12-03, so `bck_test_` keys
+now work only on a server you run yourself with `BRANDCODE_MCP_ENV=staging`.
 
 This runbook does not authorize production access, public release, npm publish,
 MCP directory submission, package/source posture changes, custody relaxation,
@@ -106,7 +112,7 @@ friction as product evidence for a future connector/client artifact.
 
 | Environment | Endpoint | Key prefix | Approval gate |
 | --- | --- | --- | --- |
-| Staging | `https://mcp.staging.brandcode.studio/{slug}` | `bck_test_` | Client/brand staging proof approval |
+| Staging (retired 2026-12-03) | None. `https://mcp.staging.brandcode.studio/{slug}` no longer serves requests | `bck_test_` | Local rehearsal only, on a server run with `BRANDCODE_MCP_ENV=staging` |
 | Production | `https://mcp.brandcode.studio/{slug}` | `bck_live_` | Explicit Jason approval for that client, brand slug, and production handoff |
 
 Staging proof does not authorize production access. Production key issuance
@@ -147,6 +153,10 @@ rm -rf "$KEY_DIR"
 ```
 
 ## Staging Key Generation
+
+The hosted staging deployment was retired on 2026-12-03. These steps now apply
+only to a server you run yourself with `BRANDCODE_MCP_ENV=staging`; there is no
+hosted staging Preview env or domain to install them in.
 
 Use staging-only keys for rehearsal and client setup proof. Generate separate
 full/check/feedback and read-only keys unless the approved workflow only needs
@@ -201,16 +211,8 @@ Required staging env:
   `BRANDCODE_MCP_RATE_LIMIT_REDIS_REST_TOKEN`, or accepted Vercel/Upstash
   aliases.
 
-After env installation, deploy Preview and alias the staging domain only if the
-change requires a fresh deployment:
-
-```bash
-vercel deploy --yes
-vercel alias set "https://[fresh-preview-deployment].vercel.app" mcp.staging.brandcode.studio
-```
-
-Record the deployment id, alias target, and timestamp. Do not record bearer
-values.
+This step used to deploy Preview and alias `mcp.staging.brandcode.studio` to
+it. That domain was retired on 2026-12-03; do not alias anything to it.
 
 ## Production Key Issuance
 
@@ -257,15 +259,17 @@ command and docs contain no raw secrets.
 
 ```bash
 set +x
-export BRANDCODE_MCP_SMOKE_URL="https://mcp.staging.brandcode.studio/{slug}"
+export BRANDCODE_MCP_SMOKE_URL="https://mcp.brandcode.studio/{slug}"
 export BRANDCODE_MCP_SMOKE_FULL_KEY="$(tr -d '\n' < "$KEY_DIR/full.key")"
 export BRANDCODE_MCP_SMOKE_READ_KEY="$(tr -d '\n' < "$KEY_DIR/read.key")"
 export BRANDCODE_MCP_SMOKE_ASSET_ID="{package-safe asset id}"
 npm run smoke:hosted-mcp -- --json > "$KEY_DIR/smoke-result.json"
 ```
 
-For production, change the URL to `https://mcp.brandcode.studio/{slug}` and
-use `bck_live_` keys only after Jason approval.
+This is the production endpoint, so use `bck_live_` keys only after
+production approval. For a local rehearsal with `bck_test_` keys, point the URL
+at the server you run with `BRANDCODE_MCP_ENV=staging` (for example
+`http://localhost:3030/{slug}`); the hosted staging endpoint was retired.
 
 Minimum pass bar:
 
@@ -297,7 +301,7 @@ Generic client config shape:
 
 ```json
 {
-  "url": "https://mcp.staging.brandcode.studio/{slug}",
+  "url": "https://mcp.brandcode.studio/{slug}",
   "headers": {
     "Authorization": "Bearer ${BRANDCODE_MCP_BEARER_KEY}"
   }
@@ -337,8 +341,8 @@ Client proof rules:
 ```json
 {
   "checked_at": "2026-05-11T00:00:00Z",
-  "endpoint": "https://mcp.staging.brandcode.studio/{slug}",
-  "environment": "staging",
+  "endpoint": "https://mcp.brandcode.studio/{slug}",
+  "environment": "production",
   "key_postures": ["full", "read-only"],
   "result": "pass",
   "ok": true,
@@ -362,7 +366,7 @@ Client proof rules:
 {
   "checked_at": "2026-05-11T00:00:00Z",
   "client": "Claude Code",
-  "endpoint": "https://mcp.staging.brandcode.studio/{slug}",
+  "endpoint": "https://mcp.brandcode.studio/{slug}",
   "brand_status_called": true,
   "get_brand_asset_called": true,
   "implemented_tool_count": 10,
@@ -438,7 +442,8 @@ Never store the raw leaked key in the incident note.
 Before limited-client handoff:
 
 - [ ] Jason approved the client and brand slug.
-- [ ] Endpoint posture is staging-only or production-approved.
+- [ ] Endpoint posture is production-approved (the hosted staging endpoint was
+      retired on 2026-12-03).
 - [ ] Production access, if any, has explicit Jason approval.
 - [ ] Key scopes are least-privilege.
 - [ ] Key owner, support intake, rotation date, and revocation path are
@@ -457,7 +462,8 @@ Before limited-client handoff:
 
 Allowed:
 
-- staging key generation and smoke proof;
+- staging key generation and smoke proof on a self-run server (hosted staging
+  was retired);
 - production key planning;
 - production key generation only after explicit Jason approval;
 - redacted proof capture;

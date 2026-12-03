@@ -9,11 +9,15 @@ package/source distribution for v0.1 limited-client work
 **Release posture:** public release, npm publish, MCP directory submission,
 public listing metadata, production launch claim, and public deletion/export
 launch language remain blocked until Jason explicitly approves.
+**Hosted staging:** retired on 2026-12-03. `mcp.staging.brandcode.studio`
+no longer serves requests, so `https://mcp.brandcode.studio/{slug}` is the
+only hosted endpoint. Staging endpoints and proofs below are kept as history.
 
 ## Executive Readout
 
 This checklist decides whether a specific approved brand/client is ready for
-staging handoff or production proof. It does not approve public launch.
+production proof. Staging handoff ended when the hosted staging endpoint was
+retired on 2026-12-03. It does not approve public launch.
 
 Use it per client and per brand slug. Preserve evidence links and redacted
 summaries. Do not store bearer keys, service tokens, raw private/provider URLs,
@@ -23,7 +27,7 @@ private custody paths, or sensitive env values in this document.
 
 | Decision | Meaning | Current release posture |
 | --- | --- | --- |
-| Staging readiness | The client/brand can use a staging endpoint for setup rehearsal, smoke proof, and limited acceptance. | Allowed for approved clients with `bck_test_` keys and passing evidence. |
+| Staging readiness | Retired on 2026-12-03 with the hosted staging endpoint. Its gates below remain the baseline that production proof builds on. | No new staging handoffs. |
 | Production proof readiness | Brandcode Ops can request or run a production endpoint proof for a named approved client/brand. | Requires explicit Jason approval before production keys or production proof. |
 | Public release readiness | Brandcode MCP can be published, listed, or described as publicly available. | Blocked. Requires final legal/subprocessor launch language, future public package/source approval, directory metadata, and explicit Jason release approval. |
 
@@ -37,7 +41,7 @@ Copy this section for each client/brand review.
 | Brand slug |  |
 | Brand owner/admin |  |
 | Brandcode Ops owner | Jason Lankow / Brandcode Studio Ops `<jlankow@columnfive.com>` |
-| Environment requested | Staging / production proof / public release |
+| Environment requested | Production proof / public release (staging retired) |
 | Endpoint |  |
 | Key posture | Read-only / check-enabled / feedback-enabled / full proof |
 | Required asset id, if any |  |
@@ -50,12 +54,15 @@ Copy this section for each client/brand review.
 
 ## Staging Readiness
 
-Staging can be marked go only when all required items below are satisfied.
+The hosted staging endpoint was retired on 2026-12-03, so no client can be
+marked go for staging. Production proof below still requires these gates,
+checked against the production route with production keys in place of the
+staging endpoint and `bck_test_` keys.
 
 | Gate | Required evidence | Verdict |
 | --- | --- | --- |
 | Client and brand approval | Jason approved the client and brand slug for limited-client MCP access. |  |
-| Endpoint | Brand-scoped staging route is known, for example `https://mcp.staging.brandcode.studio/{slug}`. |  |
+| Endpoint | Brand-scoped route is known. The staging route `https://mcp.staging.brandcode.studio/{slug}` was retired; use the production route. |  |
 | Key posture | `bck_test_` keys are scoped to the brand and minimum needed scopes. Key values are not stored in docs or logs. |  |
 | Service token | Hosted route has `BRANDCODE_MCP_SERVICE_TOKEN` configured for UCS calls. |  |
 | Durable rate limit | Hosted `brand_status.rate_limits.status` reports `active_durable_shared` for the handoff route. |  |

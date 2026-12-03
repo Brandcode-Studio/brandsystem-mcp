@@ -54,7 +54,8 @@ release. Neither brief authorizes public release.
 The hosted implementation has strong pre-release proof:
 
 - all 8 locked hosted Use tools are implemented;
-- staging smoke passes;
+- staging smoke passed (the hosted staging deployment was retired on
+  2026-12-03);
 - package-safe `get_brand_asset` proof passes for
   `brandcode:logo:c5-logomark-red.svg`;
 - MCP Inspector and Claude Code both exercised the hosted endpoint;

@@ -20,7 +20,7 @@ function usage() {
 Smoke a hosted Brandcode MCP Streamable HTTP endpoint without hardcoded secrets.
 
 Required for live proof:
-  BRANDCODE_MCP_SMOKE_URL       Hosted endpoint, e.g. https://mcp.staging.brandcode.studio/{slug}
+  BRANDCODE_MCP_SMOKE_URL       Hosted endpoint, e.g. https://mcp.brandcode.studio/{slug}
   BRANDCODE_MCP_SMOKE_FULL_KEY  Bearer key with read, check, and feedback scopes
 
 Optional proof inputs:
@@ -193,7 +193,7 @@ function classifyConnectionError(error) {
     return {
       status: "blocked",
       detail:
-        "Endpoint was not reachable as a normal external MCP client; resolve Vercel deployment protection or provide a reachable staging endpoint",
+        "Endpoint was not reachable as a normal external MCP client; resolve Vercel deployment protection or provide a reachable endpoint",
     };
   }
   return {

@@ -17,8 +17,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: staging
-            environment: hosted-smoke
           - target: production
             environment: hosted-smoke-production
     # Live-proof secrets live in per-target environments (deployments limited to

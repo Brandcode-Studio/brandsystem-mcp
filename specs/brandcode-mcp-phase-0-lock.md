@@ -14,7 +14,7 @@ Phase 0 confirms the charter direction: `@brandsystem/mcp` remains the local **B
 | Product frame | Build / Use / Evolve is accepted. Brandcode MCP v1 owns Use only. |
 | Tool surface | Locked at 8 tools for v1. No tool #9 or #10. Later addenda (below) deliberately add `capture_taste` as #9 and `review_taste` as #10, each under its own scope. |
 | Naming | Package `@brandcode/mcp`, binary `brandcode-mcp`, listing name "Brandcode MCP". |
-| URL | Production `https://mcp.brandcode.studio/{slug}`. Staging `https://mcp.staging.brandcode.studio/{slug}`. |
+| URL | Production `https://mcp.brandcode.studio/{slug}`. Staging `https://mcp.staging.brandcode.studio/{slug}` (retired on 2026-12-03). |
 | Hosting | Vercel Fluid Compute is the primary target. Fly.io remains the fallback if the Vercel spike fails in deployment. |
 | Pricing | Product intent: free in v1 for active Brandcode Studio brands, protected by rate limits and per-brand caps. Public pricing copy remains gated by hosted-service terms and rate-limit approval. |
 | Migration story | "Two MCPs, one brand." `@brandsystem/mcp` builds and syncs; Brandcode MCP uses the live hosted brand from authorized MCP clients. |
