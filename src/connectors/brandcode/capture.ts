@@ -19,8 +19,10 @@
  *
  * The person's own key is forwarded in PERSON_KEY_HEADER to taste capture and
  * taste review only, so Brandcode Studio can check who is capturing or
- * deciding. Brandcode Studio makes every authority decision; this client only
- * carries the credentials and hands refusals back.
+ * deciding. The hosted tools pass it only when Studio's key store validated
+ * the key (studioPersonKey in src/hosted/auth.ts). Brandcode Studio makes
+ * every authority decision; this client only carries the credentials and
+ * hands refusals back.
  */
 
 import { BrandcodeClientError } from "./client.js";

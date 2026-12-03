@@ -6,6 +6,8 @@
  *   1. options.validateToken — explicit injection (tests).
  *   2. buildDefaultValidator — local env-seeded keys, only in staging and
  *      only when BRANDCODE_MCP_TEST_KEYS is set. Never honored in production.
+ *      Studio has never seen these keys, so they are never forwarded to it
+ *      as the person's key (studioPersonKey).
  *   3. buildUcsValidator — the production path: POST the key to the UCS
  *      `/api/brandcode-mcp/keys/validate` endpoint with the hosted service
  *      token and map the response onto BrandcodeMcpAuthInfo.
@@ -220,6 +222,7 @@ export class KeyValidationCache implements KeyValidationCacheLike {
           scopes: [...info.scopes],
           allowedSlugs: [...info.allowedSlugs],
           environment: info.environment,
+          ...(info.keySource ? { keySource: info.keySource } : {}),
         }
       : null;
     this.entries.delete(key);
@@ -296,8 +299,23 @@ export function buildDefaultValidator(environment: "staging" | "production") {
       scopes: [...scopes],
       allowedSlugs: [...slugs],
       environment,
+      // Brandcode Studio has never seen this key, so it is never forwarded
+      // to Studio as the person's key (see studioPersonKey).
+      keySource: "env",
     };
   };
+}
+
+/**
+ * The person's own key to send to Brandcode Studio in the person-key header
+ * (taste capture and taste review), or undefined when Studio cannot resolve
+ * it. Only a key that Studio's key store validated is forwarded. An
+ * env-seeded staging key is unknown to Studio, so forwarding it would only
+ * make Studio refuse the call (person_key_refused) where it would otherwise
+ * record an unverified capture; review refuses it either way.
+ */
+export function studioPersonKey(auth: BrandcodeMcpAuthInfo): string | undefined {
+  return auth.keySource === "ucs" ? auth.token : undefined;
 }
 
 /** True when the value is a scope this server understands. */
@@ -452,6 +470,7 @@ export function buildUcsValidator(opts: {
         scopes: ok.scopes,
         allowedSlugs: ok.allowedSlugs,
         environment: ok.environment,
+        keySource: "ucs",
       },
     };
   };

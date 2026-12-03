@@ -37,6 +37,7 @@ import {
   isTrustedBrandcodeOrigin,
   originOf,
 } from "../../connectors/brandcode/trust.js";
+import { studioPersonKey } from "../auth.js";
 import { enforceToolScope } from "../scope.js";
 import { cleanTasteLabels, cleanTasteText, fenceTasteText } from "../taste-text.js";
 import { describeUpstreamFailure } from "../upstream-errors.js";
@@ -380,7 +381,7 @@ async function listResponse(context: HostedBrandContext, input: Params) {
     baseUrl: context.ucsBaseUrl,
     slug: context.slug,
     authToken: context.ucsReadServiceToken || context.ucsServiceToken,
-    personKey: context.auth.token,
+    personKey: studioPersonKey(context.auth),
     filter,
     limit: input.limit,
     cursor: input.cursor,
@@ -517,7 +518,7 @@ async function decisionResponse(context: HostedBrandContext, input: Params) {
     baseUrl: context.ucsBaseUrl,
     slug: context.slug,
     authToken: context.ucsServiceToken,
-    personKey: context.auth.token,
+    personKey: studioPersonKey(context.auth),
     payload,
   });
   if (result.ok === false) {
@@ -583,7 +584,7 @@ function refusalNextStep(code: string): string {
   switch (code) {
     case "person_key_required":
     case "person_key_refused":
-      return "Tell the person Brandcode Studio did not accept their key for review on this brand (it may be revoked, expired, or for another brand); the Brandcode admin can issue a current key";
+      return "Tell the person Brandcode Studio did not accept their key for review on this brand (it may be revoked, expired, for another brand, or a staging test key Studio did not issue); the Brandcode admin can issue a current key";
     case "review_scope_missing":
       return "Tell the person their key does not carry review scope; the Brandcode admin can issue a review key";
     case "reviewer_identity_missing":

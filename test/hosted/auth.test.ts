@@ -11,6 +11,7 @@ import {
   isWellFormedKey,
   KeyValidationCache,
   resetDefaultKeyValidationCache,
+  studioPersonKey,
   TOOL_SCOPE_REQUIREMENTS,
 } from "../../src/hosted/auth.js";
 
@@ -368,6 +369,38 @@ describe("buildDefaultValidator (env-seeded staging keys)", () => {
     const v = buildDefaultValidator("staging");
     expect(await v("bck_test_unknown")).toBeNull();
   });
+
+  it("marks env-seeded keys so they are never forwarded to Brandcode Studio", async () => {
+    const v = buildDefaultValidator("staging");
+    const info = await v("bck_test_primary");
+    expect(info!.keySource).toBe("env");
+    expect(studioPersonKey(info!)).toBeUndefined();
+  });
+
+  it("does not forward a well-formed env-seeded key either", async () => {
+    process.env.BRANDCODE_MCP_TEST_KEYS = `${STAGING_KEY}:acme:read,capture,review`;
+    const info = await buildDefaultValidator("staging")(STAGING_KEY);
+    expect(info).toMatchObject({ keySource: "env", scopes: ["read", "capture", "review"] });
+    expect(studioPersonKey(info!)).toBeUndefined();
+  });
+});
+
+describe("studioPersonKey", () => {
+  const base = {
+    token: STAGING_KEY,
+    keyId: "bck_test_abcd1234",
+    scopes: ["capture" as const],
+    allowedSlugs: ["acme"],
+    environment: "staging" as const,
+  };
+
+  it("forwards only a key Brandcode Studio's key store validated", () => {
+    expect(studioPersonKey({ ...base, keySource: "ucs" })).toBe(STAGING_KEY);
+    expect(studioPersonKey({ ...base, keySource: "env" })).toBeUndefined();
+    // An injected validator that says nothing about the key is not trusted
+    // to have a key Studio can resolve.
+    expect(studioPersonKey(base)).toBeUndefined();
+  });
 });
 
 describe("buildUcsValidator (UCS /api/brandcode-mcp/keys/validate)", () => {
@@ -414,6 +447,7 @@ describe("buildUcsValidator (UCS /api/brandcode-mcp/keys/validate)", () => {
       scopes: ["read", "check"],
       allowedSlugs: ["acme", "pendium"],
       environment: "staging",
+      keySource: "ucs",
     });
 
     // Correct endpoint, caller auth header, body carries the token (never the slug).
@@ -601,6 +635,17 @@ describe("buildUcsValidator — pre-UCS amplification guards", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("keeps the key source on a cached hit, so a cached key is still forwarded", async () => {
+    fetchMock.mockResolvedValueOnce(validBody());
+    const cache = new KeyValidationCache();
+    const validate = buildUcsValidator({ ucsServiceToken, environment: "staging", cache });
+    await validate(STAGING_KEY);
+    const cached = await validate(STAGING_KEY);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(cached!.keySource).toBe("ucs");
+    expect(studioPersonKey(cached!)).toBe(STAGING_KEY);
+  });
+
   it("caches negative results (valid: false) so repeated bad keys cost UCS once", async () => {
     fetchMock.mockResolvedValue(invalidBody());
     const cache = new KeyValidationCache();
@@ -768,6 +813,7 @@ describe("authorizeRequest validator selection", () => {
       allowedSlugs: ["acme"],
       environment: "staging",
       scopes: ["read"],
+      keySource: "env",
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });

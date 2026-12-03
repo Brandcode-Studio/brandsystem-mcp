@@ -334,7 +334,7 @@ describe("capture_taste (hosted)", () => {
     const personKey = `bck_test_${"Pk9".repeat(10)}zz`;
     const { client } = await connectClient(
       buildContext(null, {
-        auth: buildAuth({ scopes: ["capture"], token: personKey }),
+        auth: buildAuth({ scopes: ["capture"], token: personKey, keySource: "ucs" }),
       }),
     );
     const json = await call(client, "capture_taste", {
@@ -382,6 +382,65 @@ describe("capture_taste (hosted)", () => {
     expect(String((fetchMock.mock.calls[1][1] as RequestInit).body)).not.toContain(
       personKey,
     );
+  });
+
+  it("sends no person-key header for an env-seeded staging key, so the capture is still recorded", async () => {
+    // Env-seeded staging keys (BRANDCODE_MCP_TEST_KEYS) are unknown to
+    // Brandcode Studio: forwarding one would turn an unverified capture into
+    // a person_key_refused. A key no validator vouched for is not sent either.
+    for (const keySource of ["env", undefined] as const) {
+      const fetchMock = stubCaptureResponse({
+        ok: true,
+        routed: "queued",
+        ref: "taste-ledger:edge-capture",
+        quarantined: false,
+        canonicalMutation: false,
+      });
+      const { client } = await connectClient(
+        buildContext(null, {
+          auth: buildAuth({
+            scopes: ["capture"],
+            token: "bck_test_acme",
+            keyId: "bck_test_env_0123456789ab",
+            keySource,
+          }),
+        }),
+      );
+      const json = await call(client, "capture_taste", {
+        candidate_ref: "variant-859",
+        verdict: "flag",
+        attribute_reason: "Pill padding feels tight on single posts.",
+      });
+      expect(json, String(keySource)).toMatchObject({ captured: true, routed: "queued" });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      for (const [, init] of fetchMock.mock.calls) {
+        const headers = (init as RequestInit).headers as Record<string, string>;
+        expect(headers, String(keySource)).not.toHaveProperty("x-brandcode-mcp-person-key");
+      }
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("hands person_key_required back with a next step about a Studio-issued key", async () => {
+    stubCaptureResponse(
+      { ok: false, code: "person_key_required", message: "A person key is required." },
+      { status: 403 },
+    );
+    const { client } = await connectClient(
+      buildContext(null, { auth: captureAuth }),
+    );
+    const json = await call(client, "capture_taste", {
+      candidate_ref: "variant-862",
+      verdict: "flag",
+      attribute_reason: "Needs a human eye on the crop.",
+    });
+    expect(json).toMatchObject({
+      error: "person_key_required",
+      upstream_status: 403,
+      canonical_mutation: false,
+    });
+    const meta = json._metadata as Record<string, unknown>;
+    expect(JSON.stringify(meta.next_steps)).toContain("a key it issued to them");
   });
 
   it("omits classification fields that were not given", async () => {

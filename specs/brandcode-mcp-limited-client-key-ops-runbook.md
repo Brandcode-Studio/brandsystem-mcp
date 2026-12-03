@@ -181,6 +181,12 @@ dashboard or a reviewed API helper that reads from the temp file and never logs
 the body. Do not paste the value into a command that will be retained in shell
 history.
 
+Env-seeded keys are known only to the hosted server, never to Brandcode
+Studio's key store, so the hosted MCP never forwards one to Studio as the
+person's key. Their taste captures are recorded without a verified capturer
+while Studio still accepts that, and they cannot review. Use a key issued by
+Brandcode Studio for any capture or review proof.
+
 Required staging env:
 
 - `BRANDCODE_MCP_TEST_KEYS` with `token:slug:scopes` entries separated by `|`;

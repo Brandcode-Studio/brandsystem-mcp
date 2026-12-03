@@ -7,7 +7,9 @@
  *
  * The person's own key is forwarded to Brandcode Studio in the person-key
  * header so Studio can record who captured the item (it never trusts the
- * request body for that). The classification fields (domain, origin,
+ * request body for that). Only a key Studio's key store validated is
+ * forwarded; an env-seeded staging key is unknown to Studio and is not sent
+ * (studioPersonKey). The classification fields (domain, origin,
  * suggested_reach, workstream, batch_id, source_ref) are suggestions for the
  * reviewer; Studio checks their shape and stores them with the capture, and
  * none of them is ever served to agents as guidance.
@@ -21,6 +23,7 @@ import {
 } from "../../connectors/brandcode/capture.js";
 import { BrandcodeClientError } from "../../connectors/brandcode/client.js";
 import { fenceUntrusted } from "../../lib/untrusted-text.js";
+import { studioPersonKey } from "../auth.js";
 import { enforceToolScope } from "../scope.js";
 import { describeUpstreamFailure } from "../upstream-errors.js";
 import type { HostedBrandContext } from "../types.js";
@@ -186,6 +189,8 @@ function refusalNextStep(code: string): string {
       return "This brand has reached its hourly capture limit; tell the person and try again later";
     case "person_key_refused":
       return "Tell the person Brandcode Studio did not accept their key for capture on this brand, and that the Brandcode admin can issue a current key";
+    case "person_key_required":
+      return "Tell the person Brandcode Studio records captures only from a key it issued to them, and that the Brandcode admin can issue one";
     case "sink_failed":
       return "Retry in a moment. The capture was not recorded.";
     default:
@@ -291,7 +296,8 @@ export function registerCaptureTaste(
           context.ucsServiceToken,
           buildPayload(parsed.data, context),
           // The person's own key, so Studio can record who captured this.
-          { personKey: context.auth.token },
+          // Only a key Studio itself validated; never an env-seeded one.
+          { personKey: studioPersonKey(context.auth) },
         );
         if (!result.ok) return refusedResponse(context, parsed.data, result);
 

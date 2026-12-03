@@ -115,7 +115,8 @@ export async function fetchTasteReviewList(input: {
   slug: string;
   /** Read-audience service token. */
   authToken: string;
-  personKey: string;
+  /** The person's own key; omitted when Brandcode Studio cannot resolve it. */
+  personKey?: string;
   filter?: TasteReviewFilter;
   limit?: number;
   cursor?: string;
@@ -139,7 +140,8 @@ export async function postTasteReviewDecision(input: {
   slug: string;
   /** Write-audience service token. */
   authToken: string;
-  personKey: string;
+  /** The person's own key; omitted when Brandcode Studio cannot resolve it. */
+  personKey?: string;
   payload: TasteReviewDecisionPayload;
 }): Promise<TasteReviewDecisionResponse | HostedRouteRefusal> {
   return requestHostedRoute<TasteReviewDecisionResponse>(

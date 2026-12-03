@@ -63,7 +63,9 @@ reviewer's decision on one capture per call:
 - the hosted MCP sends the person's own key to Brandcode Studio in a separate
   request header on taste capture and taste review calls only, so Studio can
   record who captured or decided an item; the key never appears in a URL, a
-  request body, a tool response, or telemetry;
+  request body, a tool response, or telemetry. Only a key that Brandcode
+  Studio's key store validated is sent; a staging key seeded on the hosted
+  server is unknown to Studio and is never sent;
 - Brandcode Studio makes every authority decision (key validity, brand
   binding, `review` scope, the brand's reviewer list, domain coverage,
   self-approval, the text-hash precondition, and an hourly decision cap) and

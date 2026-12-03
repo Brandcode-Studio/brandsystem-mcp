@@ -424,6 +424,20 @@ describe("hosted service-token audiences", () => {
     expectPersonKeyOnlyWhereNeeded(answers);
   });
 
+  it("sends no person key for an env-seeded staging key, even a well-formed one", async () => {
+    // Studio has never seen an env-seeded key: forwarding it would only make
+    // Studio refuse a capture it would otherwise record as unverified.
+    process.env.BRANDCODE_MCP_TEST_KEYS = `${KEY}:acme:read,check,feedback,capture,review`;
+    const answers = await exerciseEveryUcsCall(viaRouter(baseOptions(split)));
+    const paths = calls.map((call) => `${call.method} ${new URL(call.url).pathname}`);
+    expect(paths).not.toContain("POST /api/brandcode-mcp/keys/validate");
+    expect(paths).toContain("POST /api/brand/hosted/acme/runtime/taste-capture");
+    expect(paths).toContain("GET /api/brand/hosted/acme/runtime/taste-review");
+    expect(calls.filter((call) => call.personKey !== null)).toEqual([]);
+    for (const call of calls) expect(call.body).not.toContain(KEY);
+    for (const answer of answers) expect(JSON.stringify(answer)).not.toContain(KEY);
+  });
+
   it("sends the single token everywhere when no dedicated tokens are set", async () => {
     await callTool(baseOptions({}), "brand_runtime", { slice: "full" });
     await callTool(baseOptions({}), "capture_taste", {

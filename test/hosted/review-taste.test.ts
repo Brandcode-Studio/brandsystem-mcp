@@ -40,6 +40,8 @@ function buildAuth(overrides: Partial<BrandcodeMcpAuthInfo> = {}): BrandcodeMcpA
     scopes: ["read", "review"],
     allowedSlugs: ["acme"],
     environment: "staging",
+    // As Brandcode Studio's key store validated it, so it is forwarded.
+    keySource: "ucs",
     ...overrides,
   };
 }
@@ -513,6 +515,37 @@ describe("review_taste list", () => {
     }
     expect(json.review_url).toBeNull();
     expect(json.response_overflow).toBeUndefined();
+  });
+});
+
+describe("review_taste with an env-seeded staging key", () => {
+  const envAuth = () =>
+    buildAuth({ token: "bck_test_acme", keyId: "bck_test_env_0123456789ab", keySource: "env" });
+
+  it("sends no person-key header, and hands Studio's refusal back", async () => {
+    const fetchMock = stubReview(() =>
+      jsonResponse(
+        { ok: false, code: "person_key_required", message: "A person key is required." },
+        403,
+      ),
+    );
+    const { client } = await connectClient(buildContext({ auth: envAuth() }));
+    const listed = await call(client, "review_taste", { action: "list" });
+    const decided = await call(client, "review_taste", {
+      action: "reject",
+      candidate_id: "hosted-taste-acme-001",
+      expected_text_sha256: HASH,
+    });
+    const calls = reviewCalls(fetchMock);
+    expect(calls).toHaveLength(2);
+    for (const [, init] of calls) {
+      expect(headersOf(init)).not.toHaveProperty(PERSON_KEY_HEADER);
+    }
+    for (const json of [listed, decided]) {
+      expect(json).toMatchObject({ error: "person_key_required", upstream_status: 403 });
+      expect(nextSteps(json)).toContain("staging test key");
+      expect(JSON.stringify(json)).not.toContain("bck_test_acme");
+    }
   });
 });
 

@@ -22,6 +22,14 @@ export interface BrandcodeMcpAuthInfo {
   allowedSlugs: string[];
   /** Environment the key belongs to. Drives URL resolution + token prefix. */
   environment: "staging" | "production";
+  /**
+   * Who vouched for the key. "ucs": Brandcode Studio's key store validated it,
+   * so Studio can resolve it again from the person-key header. "env": a
+   * staging key seeded on this server from BRANDCODE_MCP_TEST_KEYS, which
+   * Studio has never seen. Absent: an injected validator (tests). Only "ucs"
+   * keys are forwarded to Studio as the person's key (studioPersonKey).
+   */
+  keySource?: "ucs" | "env";
 }
 
 export interface HostedBrandContext {
