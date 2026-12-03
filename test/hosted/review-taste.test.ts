@@ -16,6 +16,7 @@ import {
   DEFAULT_DEFER_DAYS,
   REVIEW_TEXT_MAX,
   REVIEW_UNTRUSTED_NOTICE,
+  TEXT_TOO_LONG_FOR_REVIEW,
 } from "../../src/hosted/tools/review-taste.js";
 import type {
   BrandcodeMcpAuthInfo,
@@ -241,6 +242,7 @@ describe("review_taste scope", () => {
     expect(description).toContain("universal");
     expect(description).toContain("'brand'");
     expect(description).toContain("never canon");
+    expect(description).toContain("truncated true cannot be approved here");
   });
 });
 
@@ -512,9 +514,131 @@ describe("review_taste list", () => {
     expect(items).toHaveLength(20);
     for (const item of items) {
       expect(String(item.text).length).toBeLessThanOrEqual(REVIEW_TEXT_MAX.text + 2);
+      // Cut to fit, so the person has not read it all: no approve here.
+      expect(item).toMatchObject({
+        truncated: true,
+        can: { approve: false, defer: true, reject: true },
+        blocked: { approve: TEXT_TOO_LONG_FOR_REVIEW },
+      });
     }
     expect(json.review_url).toBeNull();
     expect(json.response_overflow).toBeUndefined();
+  });
+});
+
+describe("review_taste truncated items", () => {
+  it("blocks approve on an item Studio cut to fit, and says to decide it in Studio", async () => {
+    stubReview(() =>
+      jsonResponse(
+        listBody([
+          listItem({
+            text: `${"Tighten the pill padding. ".repeat(40).slice(0, 999)}…`,
+            truncated: true,
+            can: { approve: true, defer: true, reject: true },
+            blocked: {},
+          }),
+          listItem({ candidateId: "hosted-taste-acme-002" }),
+        ]),
+      ),
+    );
+    const { client } = await connectClient(buildContext());
+    const json = await call(client, "review_taste", { action: "list" });
+    const [cut, whole] = json.items as Json[];
+    expect(cut).toMatchObject({
+      truncated: true,
+      text_sha256: HASH,
+      can: { approve: false, defer: true, reject: true },
+      blocked: { approve: TEXT_TOO_LONG_FOR_REVIEW },
+    });
+    expect(whole).toMatchObject({
+      truncated: false,
+      can: { approve: true, defer: true, reject: true },
+      blocked: {},
+    });
+    const steps = nextSteps(json);
+    expect(steps).toContain("truncated true");
+    expect(steps).toContain("cannot be approved here");
+    expect(steps).toContain(TEXT_TOO_LONG_FOR_REVIEW);
+    expect(steps).toContain("review_url");
+    expect(json.review_url).toBe(`${BASE}/tools/studio/acme/brand/intelligence`);
+  });
+
+  it("blocks approve when this tool's own cap cuts the text, even if Studio did not", async () => {
+    stubReview(() =>
+      jsonResponse(
+        listBody([
+          listItem({
+            text: "Keep the pill padding generous. ".repeat(50).slice(0, 1500),
+            truncated: false,
+          }),
+        ]),
+      ),
+    );
+    const { client } = await connectClient(buildContext());
+    const json = await call(client, "review_taste", { action: "list" });
+    const [item] = json.items as Json[];
+    expect(String(item.text).length).toBeLessThanOrEqual(REVIEW_TEXT_MAX.text + 2);
+    expect(item).toMatchObject({
+      truncated: true,
+      can: { approve: false, defer: true, reject: true },
+      blocked: { approve: TEXT_TOO_LONG_FOR_REVIEW },
+    });
+  });
+
+  it("keeps Studio's own reason when approve is already blocked", async () => {
+    stubReview(() =>
+      jsonResponse(
+        listBody([
+          listItem({
+            truncated: true,
+            can: { approve: false, defer: true, reject: true },
+            blocked: { approve: "domain_not_covered" },
+          }),
+        ]),
+      ),
+    );
+    const { client } = await connectClient(buildContext());
+    const json = await call(client, "review_taste", { action: "list" });
+    const [item] = json.items as Json[];
+    expect(item).toMatchObject({
+      truncated: true,
+      can: { approve: false },
+      blocked: { approve: "domain_not_covered" },
+    });
+  });
+
+  it("adds no truncation note when every item is shown in full", async () => {
+    stubReview(() => jsonResponse(listBody([listItem({ text: "x".repeat(REVIEW_TEXT_MAX.text) })])));
+    const { client } = await connectClient(buildContext());
+    const json = await call(client, "review_taste", { action: "list" });
+    const [item] = json.items as Json[];
+    expect(item).toMatchObject({ truncated: false, can: { approve: true }, blocked: {} });
+    expect(nextSteps(json)).not.toContain(TEXT_TOO_LONG_FOR_REVIEW);
+  });
+
+  it("hands Studio's 422 text_too_long_for_review back with a next step to Studio", async () => {
+    stubReview(() =>
+      jsonResponse(
+        { ok: false, code: TEXT_TOO_LONG_FOR_REVIEW, message: "Decide this item in Studio." },
+        422,
+      ),
+    );
+    const { client } = await connectClient(buildContext());
+    const json = await call(client, "review_taste", {
+      action: "approve",
+      candidate_id: "hosted-taste-acme-001",
+      expected_text_sha256: HASH,
+      reach: "brand",
+    });
+    expect(json).toMatchObject({
+      error: TEXT_TOO_LONG_FOR_REVIEW,
+      upstream_status: 422,
+      canonical_mutation: false,
+    });
+    expect(whatHappened(json)).toContain("Nothing was decided");
+    expect(nextSteps(json)).toContain("cannot be approved here");
+    expect(nextSteps(json)).toContain("Brandcode Studio");
+    expectNoSecrets(json);
   });
 });
 

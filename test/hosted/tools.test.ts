@@ -443,6 +443,32 @@ describe("capture_taste (hosted)", () => {
     expect(JSON.stringify(meta.next_steps)).toContain("a key it issued to them");
   });
 
+  it("says a reason longer than review_taste shows can be approved only in Brandcode Studio", async () => {
+    stubCaptureResponse({
+      ok: true,
+      routed: "queued",
+      ref: "taste-ledger:edge-capture",
+      quarantined: false,
+      canonicalMutation: false,
+    });
+    const steps = async (attribute_reason: string) => {
+      const { client } = await connectClient(
+        buildContext(null, { auth: buildAuth({ scopes: ["capture", "review"] }) }),
+      );
+      const json = await call(client, "capture_taste", {
+        candidate_ref: "variant-863",
+        verdict: "flag",
+        attribute_reason,
+      });
+      expect(json).toMatchObject({ captured: true });
+      return JSON.stringify((json._metadata as Record<string, unknown>).next_steps);
+    };
+    const long = await steps("Tighten the pill padding. ".repeat(60).slice(0, 1500));
+    expect(long).toContain("approved only in Brandcode Studio");
+    expect(long).toContain("shorter wording");
+    expect(await steps("x".repeat(1000))).not.toContain("approved only in Brandcode Studio");
+  });
+
   it("omits classification fields that were not given", async () => {
     const fetchMock = stubCaptureResponse({
       ok: true,

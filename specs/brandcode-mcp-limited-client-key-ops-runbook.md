@@ -92,6 +92,11 @@ captures. Studio checks both on every `review_taste` call. Keep these rules:
   decision still goes through Studio.
 - Rejected captures return to the review queue after 30 days. Deferrals
   always carry a number of days (7 by default).
+- An item whose text is too long to show in full in the review list comes
+  back with `truncated: true` and approve blocked as
+  `text_too_long_for_review`. It is approved in Brandcode Studio, or rejected
+  and captured again in shorter wording. `capture_taste` says so when an
+  `attribute_reason` is longer than 1000 characters.
 - Smoke proof lists only. Never decide a live item from a smoke run.
 
 Do not issue a broader key just to avoid a client setup question. Treat scope

@@ -73,6 +73,10 @@ reviewer's decision on one capture per call:
 - an approved capture becomes reviewed taste guidance that agents receive
   from the next request; project-reach approvals are never served as
   guidance; nothing changes canonical governance;
+- a reviewer approves only text they could read in full: an item whose text
+  is cut to fit the review list is shown as truncated, cannot be approved
+  from an MCP client, and is decided in Brandcode Studio, which shows the
+  full text; it can still be deferred or rejected;
 - a rejected capture returns to the review queue after 30 days, and a deferral
   always carries its number of days;
 - capture text, labels, and notes returned to agents are cleaned, capped,

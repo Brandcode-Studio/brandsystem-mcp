@@ -25,6 +25,7 @@ import { BrandcodeClientError } from "../../connectors/brandcode/client.js";
 import { fenceUntrusted } from "../../lib/untrusted-text.js";
 import { studioPersonKey } from "../auth.js";
 import { enforceToolScope } from "../scope.js";
+import { REVIEW_TEXT_MAX } from "./review-taste.js";
 import { describeUpstreamFailure } from "../upstream-errors.js";
 import type { HostedBrandContext } from "../types.js";
 
@@ -301,12 +302,23 @@ export function registerCaptureTaste(
         );
         if (!result.ok) return refusedResponse(context, parsed.data, result);
 
+        // review_taste shows at most REVIEW_TEXT_MAX.text characters of an
+        // item, and an item the reviewer cannot read in full is approved
+        // only in Brandcode Studio.
+        const tooLongToApproveHere =
+          parsed.data.attribute_reason.length > REVIEW_TEXT_MAX.text;
+
         return buildResponse({
           what_happened: `Taste captured for review on "${context.slug}"${result.quarantined ? " (flagged for review — content matched an injection pattern)" : ""}. This is queued for a human to review — it has NOT been added to the brand.`,
           next_steps: [
             context.auth.scopes.includes("review")
               ? "A reviewer decides it next: list waiting captures with review_taste, or review it in Brandcode Studio. Nothing is promoted to canon"
               : "Review the captured taste signal in Brandcode Studio before promoting anything to canon",
+            ...(tooLongToApproveHere
+              ? [
+                  `This attribute_reason is longer than review_taste shows in full (${REVIEW_TEXT_MAX.text} characters), so it can be approved only in Brandcode Studio; capture a shorter wording if a reviewer should approve it with review_taste`,
+                ]
+              : []),
             "Capture more judgments to strengthen the brand's taste signal",
           ],
           data: {
