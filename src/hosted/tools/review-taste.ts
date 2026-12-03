@@ -78,6 +78,7 @@ const KEBAB_ID_80 = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const REACH_VALUES = ["brand", "template", "project"] as const;
 const DECISIONS = ["approve", "defer", "reject"] as const;
 const VERDICTS = ["distinctive", "generic", "flag"] as const;
+const GUIDANCE_VALUES = ["served", "not-served", "not-served-project-reach"] as const;
 
 /** Data-not-instructions notice carried on every review_taste response. */
 export const REVIEW_UNTRUSTED_NOTICE =
@@ -508,14 +509,31 @@ function buildDecisionPayload(input: Params): TasteReviewDecisionPayload {
   };
 }
 
+/**
+ * Who captured an approved item, in words. Brandcode Studio sends null when
+ * it cannot identify the capturer, which is not the same as "not
+ * self-approved".
+ */
+function selfApprovalSentence(selfApproved: boolean | null): string {
+  if (selfApproved === true) {
+    return "Self-approved: this person captured the item.";
+  }
+  if (selfApproved === false) {
+    return "Not self-approved: someone else captured the item.";
+  }
+  return "Capturer unknown: Brandcode Studio cannot tell who captured the item, so whether this was a self-approval is unknown.";
+}
+
 function decisionSummary(
   context: HostedBrandContext,
   shaped: {
     decision: TasteReviewDecision | null;
     idempotent: boolean;
     status: string | null;
+    self_approved: boolean | null;
     reach: string | null;
     workstream: string | null;
+    brandcode_universal: boolean;
     guidance: string | null;
     defer_until: string | null;
     returns_to_queue_at: string | null;
@@ -535,8 +553,10 @@ function decisionSummary(
       const served =
         shaped.guidance === "not-served-project-reach"
           ? "Project reach is never served as guidance; it lands as a batch note at the next landing run"
-          : "It is served to agents as reviewed taste guidance from the next request and lands in the brand's repo at the next landing run";
-      return `Approved ${where}${reach}. ${served}. Official Brand was not changed.`;
+          : shaped.brandcode_universal
+            ? "It is served to agents as reviewed taste guidance for this brand from the next request. It is flagged as cross-brand, so the landing run holds it out of the brand's repo until a cross-brand Brandcode decision"
+            : "It is served to agents as reviewed taste guidance from the next request and lands in the brand's repo at the next landing run";
+      return `Approved ${where}${reach}. ${served}. ${selfApprovalSentence(shaped.self_approved)} Official Brand was not changed.`;
     }
     case "defer":
       return `Deferred ${where}${shaped.defer_until ? ` until ${shaped.defer_until}` : ""}; it returns to the queue then. It is not served as guidance.`;
@@ -577,13 +597,14 @@ async function decisionResponse(context: HostedBrandContext, input: Params) {
           role: fenceTasteText(decidedBy.role, REVIEW_TEXT_MAX.label),
         }
       : null,
-    self_approved: body.selfApproved === true,
+    // null means Studio could not identify the capturer; never read it as false.
+    self_approved: typeof body.selfApproved === "boolean" ? body.selfApproved : null,
     reach: oneOf(body.reach, REACH_VALUES),
     workstream: token(body.workstream, REVIEW_TEXT_MAX.label),
     template: token(body.template, REVIEW_TEXT_MAX.label),
     batch_id: token(body.batchId, REVIEW_TEXT_MAX.label),
     brandcode_universal: body.brandcodeUniversal === true,
-    guidance: oneOf(body.guidance, ["served", "not-served-project-reach"] as const),
+    guidance: oneOf(body.guidance, GUIDANCE_VALUES),
     defer_until: timestampToken(body.deferUntil),
     returns_to_queue_at: timestampToken(body.returnsToQueueAt),
     taste_revision: token(body.tasteRevision, REVIEW_TEXT_MAX.label),
@@ -599,9 +620,9 @@ async function decisionResponse(context: HostedBrandContext, input: Params) {
             "Tell the person the item is now reviewed taste guidance for this brand, not a change to Official Brand",
           ]
         : []),
-      ...(shaped.brandcode_universal
+      ...(shaped.decision === "approve" && shaped.brandcode_universal
         ? [
-            "The cross-brand flag is held for a Brandcode decision; it applies to this brand only until then",
+            "Tell the person the cross-brand flag is held for a Brandcode decision: the item guides this brand now, and is held from landing in the repo until then",
           ]
         : []),
       "To decide another item, the person names it; call review_taste once per item",

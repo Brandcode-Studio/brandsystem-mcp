@@ -748,6 +748,80 @@ describe("review_taste decisions", () => {
     expect(whatHappened(json)).toContain("never served as guidance");
   });
 
+  it("passes self_approved through as true, false, or null, and reads null as capturer unknown", async () => {
+    const approve = {
+      action: "approve",
+      candidate_id: "hosted-taste-acme-001",
+      expected_text_sha256: HASH,
+      reach: "template",
+      workstream: "spring-social",
+    };
+    const cases: Array<[unknown, boolean | null, string]> = [
+      [true, true, "Self-approved: this person captured the item"],
+      [false, false, "Not self-approved: someone else captured the item"],
+      [null, null, "Capturer unknown"],
+      // Anything that is not a boolean is unknown too, never false.
+      [undefined, null, "Capturer unknown"],
+      ["false", null, "Capturer unknown"],
+    ];
+    for (const [sent, expected, wording] of cases) {
+      stubReview(() => jsonResponse(decisionBody({ selfApproved: sent })));
+      const { client } = await connectClient(buildContext());
+      const json = await call(client, "review_taste", approve);
+      expect(json.self_approved, String(sent)).toBe(expected);
+      expect(whatHappened(json), String(sent)).toContain(wording);
+      if (expected === null) {
+        expect(whatHappened(json)).not.toContain("Not self-approved");
+        expect(whatHappened(json)).toContain("unknown");
+      }
+    }
+  });
+
+  it("says a cross-brand approval is served to this brand now and held from landing", async () => {
+    stubReview(() =>
+      jsonResponse(
+        decisionBody({ reach: "brand", workstream: null, brandcodeUniversal: true, guidance: "served" }),
+      ),
+    );
+    const { client } = await connectClient(buildContext());
+    const json = await call(client, "review_taste", {
+      action: "approve",
+      candidate_id: "hosted-taste-acme-001",
+      expected_text_sha256: HASH,
+      reach: "brand",
+      brandcode_universal: true,
+    });
+    expect(json).toMatchObject({ reach: "brand", brandcode_universal: true, guidance: "served" });
+    const what = whatHappened(json);
+    expect(what).toContain("served to agents as reviewed taste guidance for this brand from the next request");
+    expect(what).toContain("holds it out of the brand's repo until a cross-brand Brandcode decision");
+    expect(what).not.toContain("lands in the brand's repo at the next landing run");
+    expect(nextSteps(json)).toContain("held from landing");
+  });
+
+  it("passes guidance not-served through on defer and reject", async () => {
+    for (const [decision, status] of [
+      ["defer", "deferred"],
+      ["reject", "rejected"],
+    ] as const) {
+      stubReview(() =>
+        jsonResponse(
+          decisionBody({ decision, status, guidance: "not-served", brandcodeUniversal: true, reach: "brand", workstream: null }),
+        ),
+      );
+      const { client } = await connectClient(buildContext());
+      const json = await call(client, "review_taste", {
+        action: decision,
+        candidate_id: "hosted-taste-acme-001",
+        expected_text_sha256: HASH,
+      });
+      expect(json, decision).toMatchObject({ decision, guidance: "not-served" });
+      expect(whatHappened(json), decision).toContain("not served as guidance");
+      // A cross-brand proposal on a defer or reject is not a held approval.
+      expect(nextSteps(json), decision).not.toContain("held from landing");
+    }
+  });
+
   it(`always sends defer_days on defer (default ${DEFAULT_DEFER_DAYS}) and forwards the note`, async () => {
     const fetchMock = stubReview(() =>
       jsonResponse(

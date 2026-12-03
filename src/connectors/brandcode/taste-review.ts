@@ -96,13 +96,19 @@ export type TasteReviewDecisionResponse = {
   status: string;
   priorStatus: string | null;
   decidedBy: { label: string; role: string } | null;
-  selfApproved: boolean;
+  /**
+   * true: the reviewer approved their own capture. false: any other decision,
+   * or an approval of someone else's capture. null: an approval whose
+   * capturer Brandcode Studio cannot identify (capturer unknown).
+   */
+  selfApproved: boolean | null;
   reach: TasteReach | null;
   workstream: string | null;
   template: string | null;
   batchId: string | null;
   brandcodeUniversal: boolean;
-  guidance: "served" | "not-served-project-reach" | null;
+  /** not-served: the item is not approved (deferred or rejected). */
+  guidance: "served" | "not-served" | "not-served-project-reach" | null;
   deferUntil: string | null;
   returnsToQueueAt: string | null;
   tasteRevision: string | null;
