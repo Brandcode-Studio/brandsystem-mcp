@@ -1,15 +1,26 @@
 /**
- * Inbound capture client for the Brandcode Studio runtime, used by the hosted
- * MCP. Posts edge taste judgments to the UCS hosted capture route:
+ * Hosted runtime route client for the Brandcode Studio runtime, used by the
+ * hosted MCP. Shared by taste capture (this file), taste guidance
+ * (./taste-guidance.ts) and taste review (./taste-review.ts):
  *   POST /api/brand/hosted/{slug}/runtime/taste-capture
+ *   GET  /api/brand/hosted/{slug}/runtime/taste-guidance
+ *   GET  /api/brand/hosted/{slug}/runtime/taste-review
+ *   POST /api/brand/hosted/{slug}/runtime/taste-review
  *
- * Taste capture is the hosted MCP's only write into a brand. The route QUEUES
- * candidates for human review in the brand's refinery — it never promotes to
- * canon. It accepts only the hosted MCP's write-audience service token (no
- * Studio session, no brand key), answers 404 before any write when the slug is
- * not a compiled brand, and caps captures per brand per hour (429). Studio keeps calling the
- * session-authenticated /api/brand/{slug}/runtime/... routes itself; nothing
- * in this package calls those.
+ * The hosted MCP writes into a brand in two places, both deliberately
+ * requested and both review-only: taste capture QUEUES a candidate for human
+ * review, and taste review records a named reviewer's decision on one queued
+ * capture. Neither ever promotes to canon. Every route accepts only the hosted
+ * MCP's service token (write audience for POSTs, read audience for GETs),
+ * answers 404 before any write when the slug is not a compiled brand, and caps
+ * writes per brand per hour (429). Studio keeps calling the session-
+ * authenticated /api/brand/{slug}/runtime/... routes itself; nothing in this
+ * package calls those.
+ *
+ * The person's own key is forwarded in PERSON_KEY_HEADER to taste capture and
+ * taste review only, so Brandcode Studio can check who is capturing or
+ * deciding. Brandcode Studio makes every authority decision; this client only
+ * carries the credentials and hands refusals back.
  */
 
 import { BrandcodeClientError } from "./client.js";
@@ -17,18 +28,54 @@ import { BrandcodeClientError } from "./client.js";
 const USER_AGENT = "brandsystem-mcp";
 const TIMEOUT_MS = 15_000;
 
+/** Header that carries the person's own Brandcode MCP key to UCS. */
+export const PERSON_KEY_HEADER = "x-brandcode-mcp-person-key";
+
+export type HostedRuntimeRoute =
+  | "taste-capture"
+  | "taste-guidance"
+  | "taste-review";
+
 /** UCS hosted runtime route for one brand (service-token only). */
 export function hostedRuntimeRouteUrl(
   baseUrl: string,
   slug: string,
-  route: "taste-capture" | "taste-guidance",
+  route: HostedRuntimeRoute,
 ): string {
   return `${baseUrl}/api/brand/hosted/${encodeURIComponent(slug)}/runtime/${route}`;
 }
 
-function parseRefusal(
+/** A structured refusal from a hosted runtime route, handed back to the agent. */
+export type HostedRouteRefusal = {
+  ok: false;
+  /** HTTP status of the refusal. */
+  status: number;
+  code?: string;
+  error?: string;
+  message?: string;
+  /** taste-review 409 text_changed: the hash of the item's current text. */
+  currentTextSha256?: string;
+};
+
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/**
+ * Read a non-2xx body as a refusal, or return null when it is not one.
+ *
+ * Any non-2xx whose JSON body is `{ ok: false, code: string }` is a refusal:
+ * Brandcode Studio checked the request and said no, with a code the agent
+ * can act on (person_key_refused, domain_not_covered, text_changed,
+ * capture_rate_limited, ...). A 400 or 429 with `{ ok: false }` and no code
+ * stays a refusal too, as taste capture has always treated it.
+ *
+ * Not a refusal, so the caller throws: a 401/403 without a code (the server's
+ * own service token was rejected), a 404 without a code (no compiled brand,
+ * or no such route when the body is not JSON), and any other codeless error.
+ */
+export function parseRefusal(
   text: string,
-): { ok: false; code?: string; error?: string; message?: string } | null {
+  status: number,
+): HostedRouteRefusal | null {
   let body: unknown;
   try {
     body = JSON.parse(text);
@@ -39,51 +86,79 @@ function parseRefusal(
   const record = body as Record<string, unknown>;
   if (record.ok !== false) return null;
   const pick = (key: string) =>
-    typeof record[key] === "string" ? (record[key] as string) : undefined;
+    typeof record[key] === "string" && (record[key] as string).length > 0
+      ? (record[key] as string)
+      : undefined;
+  const code = pick("code");
+  if (!code && status !== 400 && status !== 429) return null;
+  const current = pick("currentTextSha256");
   return {
     ok: false,
-    code: pick("code"),
+    status,
+    code,
     error: pick("error"),
     message: pick("message"),
+    ...(current && SHA256_HEX.test(current)
+      ? { currentTextSha256: current }
+      : {}),
   };
 }
 
-async function postJson<T>(
+/**
+ * One request to a hosted runtime route. Refusals come back as values (see
+ * parseRefusal); every other non-2xx, and a 2xx that is not JSON, throws
+ * BrandcodeClientError carrying the status and the raw body (never put into
+ * a message the agent reads).
+ */
+export async function requestHostedRoute<T>(
   url: string,
-  authToken: string,
-  body: unknown,
-): Promise<T> {
+  options: {
+    method: "GET" | "POST";
+    authToken: string;
+    body?: unknown;
+    /** The person's own key, sent in PERSON_KEY_HEADER when present. */
+    personKey?: string;
+    label: string;
+  },
+): Promise<T | HostedRouteRefusal> {
   const res = await fetch(url, {
-    method: "POST",
+    method: options.method,
     headers: {
+      ...(options.personKey ? { [PERSON_KEY_HEADER]: options.personKey } : {}),
       accept: "application/json",
-      "content-type": "application/json",
+      ...(options.body !== undefined
+        ? { "content-type": "application/json" }
+        : {}),
       "user-agent": USER_AGENT,
-      authorization: `Bearer ${authToken}`,
+      authorization: `Bearer ${options.authToken}`,
     },
-    body: JSON.stringify(body),
-    // Never carry the bearer token across a redirect.
+    ...(options.body !== undefined
+      ? { body: JSON.stringify(options.body) }
+      : {}),
+    // Never carry the bearer token or the person key across a redirect.
     redirect: "error",
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
+  const text = await res.text().catch(() => "");
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    // UCS answers a refused capture (missing_reason, invalid_verdict, ...)
-    // with 400, and a brand past its hourly capture cap with 429
-    // (capture_rate_limited), each as { ok: false, code, message }. Hand that
-    // back as the refusal it is, so the caller can say what to fix or wait.
-    if (res.status === 400 || res.status === 429) {
-      const refusal = parseRefusal(text);
-      if (refusal) return refusal as T;
-    }
+    const refusal = parseRefusal(text, res.status);
+    if (refusal) return refusal;
     throw new BrandcodeClientError(
-      `Brandcode capture API ${res.status}: ${res.statusText}`,
+      `Brandcode ${options.label} API ${res.status}: ${res.statusText}`,
       res.status,
       text,
     );
   }
-  return (await res.json()) as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new BrandcodeClientError(
+      `Brandcode ${options.label} API ${res.status}: response was not JSON`,
+      res.status,
+      text,
+    );
+  }
 }
 
 // ── taste-capture ────────────────────────────────────────────────────────────
@@ -100,6 +175,16 @@ export type TasteCapturePayload = {
   actor?: string;
   turnId?: string;
   sessionId?: string;
+  /** Review domain the capture belongs to (a suggestion; Studio decides). */
+  domain?: "design" | "voice";
+  /** Where the judgment came from. */
+  origin?: "client" | "internal";
+  /** Suggested reach; a reviewer sets the binding reach on approval. */
+  suggestedReach?: "brand" | "template" | "project";
+  workstream?: string;
+  batchId?: string;
+  /** Short pointer to the source of the judgment, such as a comment thread. */
+  sourceRef?: string;
 };
 
 export type TasteCaptureResponse =
@@ -111,17 +196,23 @@ export type TasteCaptureResponse =
       canonicalMutation: false;
       reviewUrl?: string;
     }
-  | { ok: false; code?: string; error?: string; message?: string };
+  | { ok: false; code?: string; error?: string; message?: string; status?: number };
 
 export async function postTasteCapture(
   baseUrl: string,
   slug: string,
   authToken: string,
   payload: TasteCapturePayload,
+  options: { personKey?: string } = {},
 ): Promise<TasteCaptureResponse> {
-  return postJson<TasteCaptureResponse>(
+  return requestHostedRoute<TasteCaptureResponse>(
     hostedRuntimeRouteUrl(baseUrl, slug, "taste-capture"),
-    authToken,
-    payload,
+    {
+      method: "POST",
+      authToken,
+      body: payload,
+      personKey: options.personKey,
+      label: "capture",
+    },
   );
 }
