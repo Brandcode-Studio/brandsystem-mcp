@@ -24,8 +24,10 @@
  * display changed more than its whitespace (a link redacted, control or
  * invisible characters removed), the item is shown with text_altered true
  * and approve blocked as text_altered_for_display, since the approval would
- * bind stored text the person never saw in that form. Defer and reject still
- * work on both.
+ * bind stored text the person never saw in that form. That block lives in
+ * this tool's list and description only: Studio enforces the truncation
+ * block, but it does not know this tool's display cleaning. Defer and reject
+ * still work on both.
  *
  * Every string that came from a person or an agent (capture text, labels,
  * roles, notes, source_ref, ids echoed back) is cleaned, capped, and quoted

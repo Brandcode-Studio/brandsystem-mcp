@@ -656,9 +656,9 @@ describe("review_taste items altered for display", () => {
 
   for (const [name, text] of [
     ["a redacted link", "Match the pill padding on https://acme.test/spring-social/post-3 exactly."],
-    ["a zero-width space", "Keep the pill pad​ding generous."],
-    ["a bidi override", "Keep the pill ‮padding‬ generous."],
-    ["a zero-width no-break space", "Keep the pill pad﻿ding generous."],
+    ["a zero-width space", "Keep the pill pad\u200Bding generous."],
+    ["a bidi override", "Keep the pill \u202Epadding\u202C generous."],
+    ["a zero-width no-break space", "Keep the pill pad\uFEFFding generous."],
     ["a control character", "Keep the pill padding\u0007 generous."],
   ] as const) {
     it(`blocks approve when cleaning removed ${name}, and says to decide it in Studio`, async () => {
