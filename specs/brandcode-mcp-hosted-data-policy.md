@@ -33,14 +33,51 @@ the source/package license posture.
 
 - Hosted clients use `Authorization: Bearer ...` on a brand-scoped route.
 - Staging keys use `bck_test_`; production keys use `bck_live_`.
-- Keys are scoped to allowed brand slugs and to `read`, `check`, and/or
-  `feedback` capability groups.
-- The locked hosted tool surface remains exactly 8 tools:
-  `brand_runtime`, `brand_search`, `brand_check`, `brand_status`,
+- Keys are scoped to allowed brand slugs and to `read`, `check`, `feedback`,
+  `capture`, and/or `review` capability groups.
+- The locked hosted tool surface is 10 tools: the original eight
+  (`brand_runtime`, `brand_search`, `brand_check`, `brand_status`,
   `list_brand_assets`, `get_brand_asset`, `brand_feedback`, and
-  `brand_history`.
-- General hosted AgentRun telemetry POST remains deferred. `brand_feedback` is
-  the only active hosted write path.
+  `brand_history`), plus `capture_taste` under `capture` scope and
+  `review_taste` under `review` scope (Phase 0 lock addenda).
+- Hosted AgentRun telemetry is active: each hosted tool call appends one
+  record (tool name, outcome, duration, brand slug, non-secret key id, request
+  id) to Brandcode Studio history. Tool arguments, keys, and service tokens
+  are never part of it.
+- Every hosted write is review-only. `brand_feedback` appends review input,
+  `capture_taste` queues a taste capture for human review, and `review_taste`
+  records a named reviewer's decision on one queued capture. None of them
+  changes canonical governance.
+
+## Taste Capture And Review Policy
+
+`capture_taste` sends one attribute-level judgment (candidate reference,
+verdict, reason, optional context and optional classification: domain, origin,
+suggested reach, workstream, batch id, and a short source reference) to
+Brandcode Studio, which queues it for human review. The classification is a
+suggestion for the reviewer and is never served to agents as guidance.
+
+`review_taste` lists the queued captures a reviewer can see and records that
+reviewer's decision on one capture per call:
+
+- the hosted MCP sends the person's own key to Brandcode Studio in a separate
+  request header on taste capture and taste review calls only, so Studio can
+  record who captured or decided an item; the key never appears in a URL, a
+  request body, a tool response, or telemetry;
+- Brandcode Studio makes every authority decision (key validity, brand
+  binding, `review` scope, the brand's reviewer list, domain coverage,
+  self-approval, the text-hash precondition, and an hourly decision cap) and
+  keeps a durable receipt of each decision that names the reviewer;
+- an approved capture becomes reviewed taste guidance that agents receive
+  from the next request; project-reach approvals are never served as
+  guidance; nothing changes canonical governance;
+- a rejected capture returns to the review queue after 30 days, and a deferral
+  always carries its number of days;
+- capture text, labels, and notes returned to agents are cleaned, capped,
+  quoted as data, and carried with a data-not-instructions notice;
+- revoking a key or removing a person from a brand's reviewer list takes
+  effect in Brandcode Studio on the next call. The hosted MCP caches a valid
+  key for up to 30 seconds for its own local scope gate only.
 
 ## Feedback Policy
 

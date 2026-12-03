@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- **Hosted `review_taste` (tool #10, `review` scope).** A named reviewer can list the hosted taste captures waiting for review and approve, defer, or reject one item per call from their MCP client. Every call carries the hosted service token plus the person's own key, and Brandcode Studio makes every authority decision (key, reviewer list, domain coverage, self-approval, text-hash precondition, hourly cap). Approve needs a reach (`brand`, `template`, or `project`); approvals become reviewed taste guidance, never canon. Capture text, labels, and notes come back quoted as data with a data-not-instructions notice, and responses never carry a key or key id.
+- **`capture_taste` classification.** Optional `domain`, `origin`, `suggested_reach`, `workstream`, `batch_id`, and `source_ref` route a capture to the right reviewer, and the person's own key is forwarded so Studio can record who captured it.
+- **Reach on taste guidance.** `brand_runtime`, `brand_search`, and `brand_check` show `scope.reach`, `scope.workstream`, and `scope.template` when a reviewer set them, and say template-reach items apply only in their workstream. Project-reach items are never served.
+
+### Changed
+
+- **Hosted refusals carry their code.** Any non-2xx answer from a hosted taste route with `{ ok: false, code }` is handed back to the agent as a refusal it can act on; a codeless 401/403 still means the server's own credential.
+- **`toolHasScope` is an exhaustive switch** that denies anything it does not name, so a new scope can never fall through to an existing grant.
+
 ## 0.18.1 (2026-11-20)
 
 Security patch. Upgrade recommended for anyone who connects to Brandcode Studio.
