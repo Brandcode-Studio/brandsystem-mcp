@@ -432,7 +432,7 @@ export function buildUcsValidator(opts: {
       // The hosted MCP's own service token was rejected — a config error, not
       // an end-user key problem. Surface it in logs without the bearer token.
       console.error(
-        `[brandcode-mcp] key validation rejected the hosted service token (${response.status}); check BRANDCODE_MCP_READ_SERVICE_TOKEN or BRANDCODE_MCP_SERVICE_TOKEN`,
+        `[brandcode-mcp] key validation rejected the hosted service token (${response.status}); check BRANDCODE_MCP_READ_SERVICE_TOKEN matches Brandcode Studio's read token`,
       );
       return { kind: "credential_rejected", status: response.status };
     }

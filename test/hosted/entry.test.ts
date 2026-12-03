@@ -151,6 +151,16 @@ describe("hosted entry service tokens", () => {
     expect(logged).not.toContain("read-token-0123456789");
   });
 
+  it("names only the audience pair in the missing-token hint", async () => {
+    // Setting the legacy single token on this side alone sends one value for
+    // both audiences, which Brandcode Studio's split tokens cannot both match.
+    const handler = createHostedFetchHandler({ ...ENV });
+    await expectGenericMisconfig(await handler(health()));
+    const logged = String(errorSpy.mock.calls[0]?.[0]);
+    expect(logged).toContain("set BRANDCODE_MCP_READ_SERVICE_TOKEN and BRANDCODE_MCP_WRITE_SERVICE_TOKEN");
+    expect(logged).not.toContain("BRANDCODE_MCP_SERVICE_TOKEN");
+  });
+
   it("warns once at startup when the read and write tokens are equal", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const handler = createHostedFetchHandler({
@@ -162,6 +172,7 @@ describe("hosted entry service tokens", () => {
     const warning = String(warnSpy.mock.calls[0]?.[0]);
     expect(warning).toContain("same value");
     expect(warning).not.toContain("same-token-0123456789");
+    expect(warning).not.toContain("BRANDCODE_MCP_SERVICE_TOKEN");
     await handler(health());
     await handler(health());
     expect(warnSpy).toHaveBeenCalledTimes(1);

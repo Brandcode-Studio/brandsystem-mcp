@@ -8,8 +8,10 @@
  * specific reason is logged server-side; client bodies never name env vars.
  *
  * Service tokens: BRANDCODE_MCP_READ_SERVICE_TOKEN and
- * BRANDCODE_MCP_WRITE_SERVICE_TOKEN, each falling back to
- * BRANDCODE_MCP_SERVICE_TOKEN (see env.ts).
+ * BRANDCODE_MCP_WRITE_SERVICE_TOKEN. Each still falls back to the legacy
+ * single BRANDCODE_MCP_SERVICE_TOKEN (see env.ts), but operator hints name
+ * only the audience pair: Brandcode Studio checks each audience against its
+ * own token, and one shared value cannot match both.
  */
 import {
   readAllowedHosts,
@@ -17,7 +19,6 @@ import {
   readUcsBaseUrl,
   resolveHostedEnvironment,
   BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV,
-  BRANDCODE_MCP_SERVICE_TOKEN_ENV,
   BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV,
 } from "./env.js";
 import { HOSTED_SUPPORT_POINTER } from "./rate-limit.js";
@@ -72,7 +73,7 @@ function warnOnEqualDedicatedTokens(env: Env): void {
   console.warn(
     `[brandcode-mcp] ${BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV} and ${BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV} hold the same value. ` +
       "Brandcode Studio refuses a read/write pair with the same value, so every call to it will be rejected. " +
-      `Give each audience its own token, or unset both and use ${BRANDCODE_MCP_SERVICE_TOKEN_ENV}.`,
+      "Set each to its own audience's token, the read and write values Brandcode Studio expects.",
   );
 }
 
@@ -96,7 +97,7 @@ export function createHostedFetchHandler(
         !tokens.write ? BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV : null,
       ].filter(Boolean);
       console.error(
-        `[brandcode-mcp] refusing requests: no service token for ${missing.join(" or ")} (set it or ${BRANDCODE_MCP_SERVICE_TOKEN_ENV})`,
+        `[brandcode-mcp] refusing requests: no service token for ${missing.join(" or ")} (set ${BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV} and ${BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV}, one token per audience)`,
       );
       return misconfiguredResponse();
     }
