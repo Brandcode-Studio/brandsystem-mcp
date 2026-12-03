@@ -186,8 +186,10 @@ custody to satisfy the client proof.
 
 Before each limited-client handoff, confirm:
 
-- `BRANDCODE_MCP_SERVICE_TOKEN` is configured for hosted server-to-server UCS
-  calls.
+- `BRANDCODE_MCP_READ_SERVICE_TOKEN` and `BRANDCODE_MCP_WRITE_SERVICE_TOKEN`
+  are configured for hosted server-to-server UCS calls, each with its own
+  value. The legacy single `BRANDCODE_MCP_SERVICE_TOKEN` is not set on hosted
+  deployments.
 - The legacy `UCS_SERVICE_TOKEN` name is not used as the MCP service-token
   contract.
 - Durable/shared Redis REST rate-limit env is configured for hosted proof:

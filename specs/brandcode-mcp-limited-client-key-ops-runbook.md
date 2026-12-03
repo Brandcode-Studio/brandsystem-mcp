@@ -205,7 +205,11 @@ Brandcode Studio for any capture or review proof.
 Required staging env:
 
 - `BRANDCODE_MCP_TEST_KEYS` with `token:slug:scopes` entries separated by `|`;
-- `BRANDCODE_MCP_SERVICE_TOKEN` for hosted-to-UCS calls;
+- `BRANDCODE_MCP_READ_SERVICE_TOKEN` and `BRANDCODE_MCP_WRITE_SERVICE_TOKEN`
+  for hosted-to-UCS calls, each matching Brandcode Studio's token for that
+  audience (two different values). The legacy single
+  `BRANDCODE_MCP_SERVICE_TOKEN` still fills a missing one in code, but do not
+  rely on it: one value cannot match both of Studio's audience tokens;
 - durable shared rate-limit env:
   `BRANDCODE_MCP_RATE_LIMIT_REDIS_REST_URL` /
   `BRANDCODE_MCP_RATE_LIMIT_REDIS_REST_TOKEN`, or accepted Vercel/Upstash
@@ -250,7 +254,9 @@ node -e '
 ```
 
 Do not run production smoke or handoff until the production route has the
-approved key store, service-token env, and durable shared rate-limit env.
+approved key store, the read and write service-token env
+(`BRANDCODE_MCP_READ_SERVICE_TOKEN`, `BRANDCODE_MCP_WRITE_SERVICE_TOKEN`), and
+durable shared rate-limit env.
 
 ## Smoke Proof
 
@@ -448,7 +454,9 @@ Before limited-client handoff:
 - [ ] Key scopes are least-privilege.
 - [ ] Key owner, support intake, rotation date, and revocation path are
       recorded.
-- [ ] Hosted service-token env is configured.
+- [ ] Hosted read and write service-token env
+      (`BRANDCODE_MCP_READ_SERVICE_TOKEN`,
+      `BRANDCODE_MCP_WRITE_SERVICE_TOKEN`) is configured.
 - [ ] Hosted durable shared rate-limit env is configured for the handoff route.
 - [ ] Smoke proof passes with `fail: 0`.
 - [ ] Real client config proof passes or the precise blocker is recorded.

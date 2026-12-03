@@ -272,7 +272,8 @@ Offboarding checklist:
 Never store these in the ledger:
 
 - raw bearer keys, including `bck_test_...` and `bck_live_...`;
-- `BRANDCODE_MCP_SERVICE_TOKEN` or any service-token value;
+- `BRANDCODE_MCP_READ_SERVICE_TOKEN`, `BRANDCODE_MCP_WRITE_SERVICE_TOKEN`, or
+  any other service-token value;
 - private/provider URLs, private Blob URLs, or signed URLs;
 - raw custody paths that could reveal provider/private storage internals;
 - raw Vercel sensitive env values;

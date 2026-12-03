@@ -16,7 +16,10 @@ Brandcode MCP should not ship as soon as the first staging proof passes. The fir
 
 - Staging URL: `https://mcp.staging.brandcode.studio/brandcode` (retired on
   2026-12-03; the staging proof below is history)
-- Hosted service-token env: `BRANDCODE_MCP_SERVICE_TOKEN`
+- Hosted service-token env: `BRANDCODE_MCP_READ_SERVICE_TOKEN` and
+  `BRANDCODE_MCP_WRITE_SERVICE_TOKEN`, one per audience (the single
+  `BRANDCODE_MCP_SERVICE_TOKEN` this map first listed is no longer set on
+  hosted deployments)
 - Locked tool surface: exactly 8 tools.
 - Staging smoke has passed for:
   - MCP `initialize`
@@ -57,7 +60,7 @@ Hardening checks:
 - Staging accepts only `bck_test_` keys; production accepts only `bck_live_` keys.
 - Per-tool scopes are enforced for all 8 tools.
 - Slug authorization is enforced.
-- `BRANDCODE_MCP_SERVICE_TOKEN` is the only hosted service-token env name.
+- `BRANDCODE_MCP_READ_SERVICE_TOKEN` and `BRANDCODE_MCP_WRITE_SERVICE_TOKEN` are the hosted service-token env names, one per audience; the legacy single `BRANDCODE_MCP_SERVICE_TOKEN` is only a code fallback, not a deployment setting.
 - Raw private provider URLs are never returned.
 - Asset responses keep custody-safe delivery posture.
 - Feedback/history responses avoid leaking secrets, raw provider URLs, private blobs, or excessive telemetry.

@@ -64,7 +64,7 @@ staging endpoint and `bck_test_` keys.
 | Client and brand approval | Jason approved the client and brand slug for limited-client MCP access. |  |
 | Endpoint | Brand-scoped route is known. The staging route `https://mcp.staging.brandcode.studio/{slug}` was retired; use the production route. |  |
 | Key posture | `bck_test_` keys are scoped to the brand and minimum needed scopes. Key values are not stored in docs or logs. |  |
-| Service token | Hosted route has `BRANDCODE_MCP_SERVICE_TOKEN` configured for UCS calls. |  |
+| Service token | Hosted route has `BRANDCODE_MCP_READ_SERVICE_TOKEN` and `BRANDCODE_MCP_WRITE_SERVICE_TOKEN` configured for UCS calls, each with its own value. |  |
 | Durable rate limit | Hosted `brand_status.rate_limits.status` reports `active_durable_shared` for the handoff route. |  |
 | Smoke proof | `npm run smoke:hosted-mcp -- --json` passes for the client slug with `fail: 0`. |  |
 | Tool surface | `tools/list` returns the locked hosted order: `brand_runtime`, `brand_search`, `brand_check`, `brand_status`, `list_brand_assets`, `get_brand_asset`, `brand_feedback`, `capture_taste`, `brand_history`. |  |
@@ -115,7 +115,8 @@ accepted as a named blocker:
 - missing Jason approval for the client, brand, environment, or production
   proof;
 - missing, leaked, wrong-prefix, wrong-scope, or unowned API keys;
-- missing `BRANDCODE_MCP_SERVICE_TOKEN` on a hosted route that needs UCS calls;
+- missing `BRANDCODE_MCP_READ_SERVICE_TOKEN` or
+  `BRANDCODE_MCP_WRITE_SERVICE_TOKEN` on a hosted route that needs UCS calls;
 - hosted route reports no durable shared rate-limit enforcement for client
   handoff;
 - hosted smoke fails or cannot run for the target brand/endpoint;
