@@ -17,6 +17,10 @@
 - **Nightly hosted smoke runs against production only.** The hosted staging deployment (`mcp.staging.brandcode.studio`) was retired, so `.github/workflows/hosted-smoke.yml` drops its staging target. The operator specs now say staging was retired and point their endpoint, client config, and smoke examples at production; `bck_test_` keys work only on a server you run yourself with `BRANDCODE_MCP_ENV=staging`.
 - **Operator hints name the read and write service tokens.** Hosted log lines and smoke-test hints no longer offer `BRANDCODE_MCP_SERVICE_TOKEN` as the fix for a missing or rejected token: one shared value cannot match both of Brandcode Studio's audience tokens, so following that hint on one side would break hosted calls.
 
+### Fixed
+
+- **The local Node entry accepts the split service tokens.** `bin/brandcode-mcp.mjs` (through `src/index-http.ts`) read only `BRANDCODE_MCP_SERVICE_TOKEN`, so a local server set up like a hosted deployment, with `BRANDCODE_MCP_READ_SERVICE_TOKEN` and `BRANDCODE_MCP_WRITE_SERVICE_TOKEN`, refused to start. It now uses the same reader as the hosted entry and passes both audiences to the router; the legacy single token still fills a missing one.
+
 ## 0.18.1 (2026-11-20)
 
 Security patch. Upgrade recommended for anyone who connects to Brandcode Studio.

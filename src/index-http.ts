@@ -1,8 +1,8 @@
 /**
  * Node HTTP entry for the hosted Brandcode MCP.
  *
- * Reads config from environment (staging/production, UCS base URL, service
- * token) and binds the router to a Node http.Server. Used by:
+ * Reads config from environment (staging/production, UCS base URL, the read
+ * and write service tokens) and binds the router to a Node http.Server. Used by:
  *   - `bin/brandcode-mcp.mjs` for local dev
  *   - CI smoke harness
  *
@@ -12,40 +12,59 @@
 import http from "node:http";
 import { Readable } from "node:stream";
 import {
-  BRANDCODE_MCP_SERVICE_TOKEN_ENV,
+  BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV,
+  BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV,
   readAllowedHosts,
-  readBrandcodeMcpServiceToken,
+  readBrandcodeMcpServiceTokens,
   resolveHostedEnvironment,
 } from "./hosted/env.js";
 import { handleHostedRequest } from "./hosted/router.js";
 import type { RouterOptions } from "./hosted/router.js";
 
-function readEnv(): RouterOptions {
+type Env = Record<string, string | undefined>;
+
+/**
+ * Router options for the local Node entry, read from `env`.
+ *
+ * Service tokens come from readBrandcodeMcpServiceTokens, the same reader the
+ * Vercel entry uses: BRANDCODE_MCP_READ_SERVICE_TOKEN and
+ * BRANDCODE_MCP_WRITE_SERVICE_TOKEN, each falling back to the legacy single
+ * BRANDCODE_MCP_SERVICE_TOKEN. Throws, naming the audience variables only,
+ * when either audience has no token.
+ */
+export function readLocalHttpOptions(env: Env = process.env): RouterOptions {
   // Local/dev entry: an unset BRANDCODE_MCP_ENV still means staging here
   // (bin/brandcode-mcp.mjs documents that default), but an invalid value or
   // a VERCEL_ENV=production mismatch is refused, same as the Vercel entry.
   const resolved = resolveHostedEnvironment({
-    ...process.env,
-    BRANDCODE_MCP_ENV: process.env.BRANDCODE_MCP_ENV?.trim() || "staging",
+    ...env,
+    BRANDCODE_MCP_ENV: env.BRANDCODE_MCP_ENV?.trim() || "staging",
   });
   if (!resolved.ok) {
     throw new Error(`Hosted MCP misconfigured: ${resolved.reason}`);
   }
-  const ucsServiceToken = readBrandcodeMcpServiceToken();
-  if (!ucsServiceToken) {
+  const tokens = readBrandcodeMcpServiceTokens(env);
+  if (!tokens.read || !tokens.write) {
+    const missing = [
+      !tokens.read ? BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV : null,
+      !tokens.write ? BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV : null,
+    ].filter(Boolean);
     throw new Error(
-      `${BRANDCODE_MCP_SERVICE_TOKEN_ENV} is required for hosted MCP to call UCS`,
+      `Hosted MCP needs a service token for each Brandcode Studio audience: set ${missing.join(" and ")}`,
     );
   }
   return {
     environment: resolved.environment,
-    ucsBaseUrl: process.env.UCS_API_BASE_URL ?? "https://www.brandcode.studio",
-    ucsServiceToken,
+    ucsBaseUrl: env.UCS_API_BASE_URL ?? "https://www.brandcode.studio",
+    // Both audiences are explicit below; this is only the fallback field.
+    ucsServiceToken: tokens.write,
+    ucsReadServiceToken: tokens.read,
+    ucsWriteServiceToken: tokens.write,
     // Local dev serves on localhost; production hostnames are the default
     // only when deployed. Override with BRANDCODE_MCP_ALLOWED_HOSTS.
-    allowedHosts: readAllowedHosts() ?? [
-      `localhost:${process.env.PORT ?? 3030}`,
-      `127.0.0.1:${process.env.PORT ?? 3030}`,
+    allowedHosts: readAllowedHosts(env) ?? [
+      `localhost:${env.PORT ?? 3030}`,
+      `127.0.0.1:${env.PORT ?? 3030}`,
     ],
   };
 }
@@ -138,7 +157,7 @@ export function createHttpServer(options: RouterOptions) {
 }
 
 export function startServer(options?: RouterOptions): http.Server {
-  const resolved = options ?? readEnv();
+  const resolved = options ?? readLocalHttpOptions();
   const port = Number(process.env.PORT ?? 3030);
   const server = createHttpServer(resolved);
   server.listen(port, () => {
