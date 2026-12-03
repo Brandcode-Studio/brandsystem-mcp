@@ -521,6 +521,64 @@ describe("capture_taste (hosted)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("caps workstream at 64 characters, as review_taste does, and batch_id at 80", async () => {
+    const { client } = await connectClient(
+      buildContext(null, { auth: buildAuth({ scopes: ["capture", "review"] }) }),
+    );
+    const { tools } = await client.listTools();
+    const properties = (name: string) =>
+      (tools.find((t) => t.name === name)!.inputSchema as {
+        properties: Record<string, { pattern?: string }>;
+      }).properties;
+    // The same workstream shape on both tools, so a suggestion can be approved as given.
+    expect(properties("capture_taste").workstream.pattern).toBe(
+      properties("review_taste").workstream.pattern,
+    );
+    expect(properties("capture_taste").batch_id.pattern).toBe(
+      properties("review_taste").batch_id.pattern,
+    );
+
+    const capture = (extra: Record<string, unknown>) =>
+      client.callTool({
+        name: "capture_taste",
+        arguments: {
+          candidate_ref: "variant-864",
+          verdict: "flag",
+          attribute_reason: "Needs a human eye on the crop.",
+          ...extra,
+        },
+      });
+
+    // Refused before reaching UCS: a 65-character workstream, an 81-character batch_id.
+    const refusedFetch = vi.fn();
+    vi.stubGlobal("fetch", refusedFetch);
+    for (const extra of [
+      { workstream: `w${"s".repeat(64)}` },
+      { batch_id: `b${"x".repeat(80)}` },
+    ]) {
+      const result = await capture(extra);
+      expect(result.isError, JSON.stringify(extra).slice(0, 40)).toBe(true);
+    }
+    expect(refusedFetch).not.toHaveBeenCalled();
+
+    // Accepted and forwarded: a 64-character workstream and an 80-character batch_id.
+    const fetchMock = stubCaptureResponse({
+      ok: true,
+      routed: "queued",
+      ref: "taste-ledger:edge-capture",
+      quarantined: false,
+      canonicalMutation: false,
+    });
+    const workstream = `w${"s".repeat(63)}`;
+    const batchId = `b${"x".repeat(79)}`;
+    const result = await capture({ workstream, batch_id: batchId });
+    expect(result.isError).not.toBe(true);
+    const body = JSON.parse(
+      String((fetchMock.mock.calls[0][1] as RequestInit).body),
+    ) as Record<string, unknown>;
+    expect(body).toMatchObject({ workstream, batchId });
+  });
+
   it("hands a 403 with a code back as a refusal about the person's key", async () => {
     stubCaptureResponse(
       { ok: false, code: "person_key_refused", message: "Key not accepted." },

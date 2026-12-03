@@ -29,7 +29,12 @@ import { REVIEW_TEXT_MAX } from "./review-taste.js";
 import { describeUpstreamFailure } from "../upstream-errors.js";
 import type { HostedBrandContext } from "../types.js";
 
-/** Workstream and batch ids: lowercase kebab, 80 characters at most. */
+/**
+ * Workstream ids: lowercase kebab, 64 characters at most, the same cap
+ * review_taste accepts, so a suggested workstream can be approved as given.
+ */
+const WORKSTREAM_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/** Batch ids: lowercase kebab, 80 characters at most. */
 const KEBAB_ID_80 = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
 const paramsShape = {
@@ -115,10 +120,10 @@ const paramsShape = {
     ),
   workstream: z
     .string()
-    .regex(KEBAB_ID_80)
+    .regex(WORKSTREAM_ID)
     .optional()
     .describe(
-      "Optional workstream id (lowercase kebab, at most 80 characters) the judgment belongs to, such as one template family.",
+      "Optional workstream id (lowercase kebab, at most 64 characters) the judgment belongs to, such as one template family.",
     ),
   batch_id: z
     .string()
