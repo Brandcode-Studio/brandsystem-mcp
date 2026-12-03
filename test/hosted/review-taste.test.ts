@@ -1118,4 +1118,18 @@ describe("review_taste refusals and failures", () => {
     expect(classifyToolOutcome(result("domain_not_covered"))).toBe("tool_error");
     expect(classifyToolOutcome(result("insufficient_scope"))).toBe("auth_error");
   });
+
+  it("classifies a coded 5xx refusal as upstream_error and a coded 4xx as tool_error", async () => {
+    for (const [status, code, outcome] of [
+      [503, "review_unavailable", "upstream_error"],
+      [500, "review_failed", "upstream_error"],
+      [403, "domain_not_covered", "tool_error"],
+      [409, "write_conflict", "tool_error"],
+    ] as const) {
+      stubReview(() => jsonResponse({ ok: false, code, message: "Refused by Studio." }, status));
+      const { client } = await connectClient(buildContext());
+      const raw = await client.callTool({ name: "review_taste", arguments: decide });
+      expect(classifyToolOutcome(raw), `${status} ${code}`).toBe(outcome);
+    }
+  });
 });

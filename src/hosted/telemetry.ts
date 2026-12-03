@@ -174,6 +174,12 @@ export async function emitAgentRunRecord(
  * auth-boundary error code hosted tools return (see scope.ts); everything
  * else with an `error` key that came from a UCS/fetch failure is
  * upstream_error, and any other `error` key is a generic tool_error.
+ *
+ * A coded refusal from a hosted taste route carries Studio's own code as
+ * `error` and its HTTP status as `upstream_status`. A 4xx refusal is Studio
+ * saying no (tool_error); a 5xx is Studio failing, such as a store it could
+ * not write (sink_failed, review_failed, review_unavailable), so any
+ * `upstream_status` of 500 or more is upstream_error whatever the code.
  */
 const AUTH_ERROR_CODES = new Set(["insufficient_scope"]);
 
@@ -190,7 +196,9 @@ const UPSTREAM_ERROR_CODES = new Set([
   "review_failed",
 ]);
 
-function extractErrorCode(result: unknown): string | null {
+function extractError(
+  result: unknown,
+): { code: string; upstreamStatus: number | null } | null {
   if (!result || typeof result !== "object") return null;
   const content = (result as { content?: unknown }).content;
   if (!Array.isArray(content) || content.length === 0) return null;
@@ -201,7 +209,15 @@ function extractErrorCode(result: unknown): string | null {
   try {
     const parsed = JSON.parse(first.text) as Record<string, unknown>;
     const error = parsed.error;
-    return typeof error === "string" ? error : null;
+    if (typeof error !== "string") return null;
+    const upstreamStatus = parsed.upstream_status;
+    return {
+      code: error,
+      upstreamStatus:
+        typeof upstreamStatus === "number" && Number.isFinite(upstreamStatus)
+          ? upstreamStatus
+          : null,
+    };
   } catch {
     return null;
   }
@@ -210,10 +226,13 @@ function extractErrorCode(result: unknown): string | null {
 export function classifyToolOutcome(
   result: unknown,
 ): AgentRunRecordInput["outcome"] {
-  const errorCode = extractErrorCode(result);
-  if (!errorCode) return "ok";
-  if (AUTH_ERROR_CODES.has(errorCode)) return "auth_error";
-  if (UPSTREAM_ERROR_CODES.has(errorCode)) return "upstream_error";
+  const error = extractError(result);
+  if (!error) return "ok";
+  if (AUTH_ERROR_CODES.has(error.code)) return "auth_error";
+  if (UPSTREAM_ERROR_CODES.has(error.code)) return "upstream_error";
+  if (error.upstreamStatus !== null && error.upstreamStatus >= 500) {
+    return "upstream_error";
+  }
   return "tool_error";
 }
 
