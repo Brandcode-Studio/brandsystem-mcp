@@ -4,7 +4,7 @@
 
 Active sprint: M001 - Brandcode MCP stabilization and pre-release hardening.
 
-The hosted Brandcode Use MCP implementation has all 8 locked v0.1 tools wired in code. M001-L01 added a repeatable smoke harness at `npm run smoke:hosted-mcp`; M001-L02 refreshed the Use MCP roadmap so it no longer describes implemented tools as stubs. M001-L03/L04 staging route and feedback append proof now pass. M001-L06 completed the license/package/directory/security trust audit. M001-L07 expanded hosted auth/scope/security proof and documented rate-limit posture. M001-L08 proved hosted asset custody blocking and surfaced the package-safe asset fixture blocker. M001-L09 traced that blocker upstream to UCS/Brandcode Studio package data. M001-L10 repaired the UCS package delivery ref, M001-L11 proved the package-safe asset through hosted MCP smoke, M001-L12 completed multi-client proof with MCP Inspector and Claude Code, M001-L13 completed release-candidate trust review, M001-L14 completed the hosted terms/rate-limit gate, M001-L15 captured Jason's approval of the recommended hosted-service posture, M001-L16 restored full local test-suite proof, M001-L17 pushed the M001 stack with green GitHub CI, M001-L18 restored GitHub Actions Node runtime trust, M001-L19 added active hosted in-process pre-release rate limiting, M001-L20 added and proved durable shared Redis REST rate limiting on staging, M001-L21 drafted hosted data-policy truth, M001-L22 prepared the package/source posture decision brief, M001-L23 added the limited-client readiness plan, M001-L24 added the onboarding template plus a real Column Five Brandcode staging proof, M001-L25 proved the Column Five client-config dry run through Claude Code using a Jason-approved staging-only generate-and-run key flow, M001-L26 added the limited-client key operations runbook, M001-L27 added the limited-client support intake ledger, M001-L28 prepared the deletion/export launch decision brief, M001-L29 added the limited-client go/no-go checklist, M001-L30 applied that checklist to the current Column Five Brandcode staging route, M001-L31 drafted the reusable limited-client handoff packet, and M001-L32 partially repaired production route/env readiness. M001-L31 is pushed and CI-green at `d0e06b3`. The next 1.5 sprint operational roadmap is now `specs/brandcode-mcp-operational-roadmap-m001-m003.md`. After Jason asked to generate the needed keys, M001-L30 generated fresh staging-only full/read keys, installed them as sensitive Vercel Preview env, deployed Ready Preview `dpl_4aQ9vVdsXC6SD5u7TMqXZKs4eCQC`, re-aliased staging to `https://brandsystem-pwnz9m3oy-column-five.vercel.app`, and proved hosted smoke green. Jason then authorized production proof/live-key testing for the `brandcode` slug. M001-L32 added the `mcp.brandcode.studio` production alias and Production `BRANDCODE_MCP_ENV=production`, but production proof remains blocked because external DNS still does not resolve and Production secret env still lacks `BRANDCODE_MCP_SERVICE_TOKEN`, durable shared rate-limit env, and the intentionally deferred live-key store. Jason approved the L28 pre-release deletion/export operating posture, while final public legal/subprocessor launch language remains blocked. Jason chose Option 4 for v0.1 limited-client posture: defer public `@brandcode/mcp` package/source distribution while improving the hosted Brandcode product for approved clients. Option 3 remains the likely future public direction. Jason does not want to release yet; release remains blocked on explicit approval and final launch-language review.
+The hosted Brandcode Use MCP implementation has all 8 locked v0.1 tools wired in code. M001-L01 added a repeatable smoke harness at `npm run smoke:hosted-mcp`; M001-L02 refreshed the Use MCP roadmap so it no longer describes implemented tools as stubs. M001-L03/L04 staging route and feedback append proof now pass. M001-L06 completed the license/package/directory/security trust audit. M001-L07 expanded hosted auth/scope/security proof and documented rate-limit posture. M001-L08 proved hosted asset custody blocking and surfaced the package-safe asset fixture blocker. M001-L09 traced that blocker upstream to UCS/Brandcode Studio package data. M001-L10 repaired the UCS package delivery ref, M001-L11 proved the package-safe asset through hosted MCP smoke, M001-L12 completed multi-client proof with MCP Inspector and Claude Code, M001-L13 completed release-candidate trust review, M001-L14 completed the hosted terms/rate-limit gate, M001-L15 captured Jason's approval of the recommended hosted-service posture, M001-L16 restored full local test-suite proof, M001-L17 pushed the M001 stack with green GitHub CI, M001-L18 restored GitHub Actions Node runtime trust, M001-L19 added active hosted in-process pre-release rate limiting, M001-L20 added and proved durable shared Redis REST rate limiting on staging, M001-L21 drafted hosted data-policy truth, M001-L22 prepared the package/source posture decision brief, M001-L23 added the limited-client readiness plan, M001-L24 added the onboarding template plus a real Column Five Brandcode staging proof, M001-L25 proved the Column Five client-config dry run through Claude Code using a Jason-approved staging-only generate-and-run key flow, M001-L26 added the limited-client key operations runbook, M001-L27 added the limited-client support intake ledger, M001-L28 prepared the deletion/export launch decision brief, M001-L29 added the limited-client go/no-go checklist, M001-L30 applied that checklist to the current Column Five Brandcode staging route, M001-L31 drafted the reusable limited-client handoff packet, and M001-L32 partially repaired production route/env readiness. M001-L31 is pushed and CI-green at `d0e06b3`. The next 1.5 sprint operational roadmap is now `specs/brandcode-mcp-operational-roadmap-m001-m003.md`. After Jason asked to generate the needed keys, M001-L30 generated fresh staging-only full/read keys, installed them as sensitive Vercel Preview env, deployed Ready Preview `<deployment-id>`, re-aliased staging to `<deployment-url>`, and proved hosted smoke green. Jason then authorized production proof/live-key testing for the `brandcode` slug. M001-L32 added the `mcp.brandcode.studio` production alias and Production `BRANDCODE_MCP_ENV=production`, but production proof remains blocked because external DNS still does not resolve and Production secret env still lacks `BRANDCODE_MCP_SERVICE_TOKEN`, durable shared rate-limit env, and the intentionally deferred live-key store. Jason approved the L28 pre-release deletion/export operating posture, while final public legal/subprocessor launch language remains blocked. Jason chose Option 4 for v0.1 limited-client posture: defer public `@brandcode/mcp` package/source distribution while improving the hosted Brandcode product for approved clients. Option 3 remains the likely future public direction. Jason does not want to release yet; release remains blocked on explicit approval and final launch-language review.
 
 ## Latest Build Work
 
@@ -12,7 +12,7 @@ M001-L32 production route/env repair partially completed and blocked:
 
 - Added `mcp.brandcode.studio` to the linked `brandsystem-mcp` Vercel project.
 - `vercel alias ls` now shows
-  `brandsystem-az14haxle-column-five.vercel.app -> mcp.brandcode.studio`.
+  `<deployment-host> -> mcp.brandcode.studio`.
 - Added Production `BRANDCODE_MCP_ENV=production`.
 - `mcp.brandcode.studio` still does not resolve. Vercel reports external DNS
   must set `A mcp.brandcode.studio 76.76.21.21`, or the domain nameservers
@@ -113,8 +113,8 @@ Brandcode staging route and refreshed staging proof:
   all-Preview `BRANDCODE_MCP_TEST_KEYS` through the Vercel API, deployed, used
   for proof, and removed locally.
 - Vercel inspect found Ready Preview deployment
-  `dpl_4aQ9vVdsXC6SD5u7TMqXZKs4eCQC` at
-  `https://brandsystem-pwnz9m3oy-column-five.vercel.app`.
+  `<deployment-id>` at
+  `<deployment-url>`.
 - Latest pushed CI remains green: GitHub Actions run `25705113500` passed on
   `201ee36d8c140e811950eb4e7d9d69a64a5a08db`.
 - Hosted smoke passed at `2026-05-12T02:25:44.680Z` with `ok: true`,
@@ -180,7 +180,7 @@ M001-L28 completed the deletion/export launch decision brief:
   `specs/brandcode-mcp-deletion-export-launch-decision-brief.md`
 - The brief separates current manual pre-release deletion/export review from
   any future public launch promise.
-- It frames the required Jason/legal/ops decisions for requester
+- It frames the required maintainer/legal/ops decisions for requester
   authorization, authorization verification, deletion/export scope, excluded
   systems, export package format, response windows, escalation path, and
   legal/subprocessor language.
@@ -192,11 +192,11 @@ M001-L28 completed the deletion/export launch decision brief:
   behavior.
 - Jason then approved the pre-release deletion/export operating posture and
   accepted the public-operating recommendations: brand owner/admin, recorded
-  legal/contract contact, or Jason as authorized requester; brand admin role,
+  legal/contract contact, or Brandcode Studio Ops as authorized requester; brand admin role,
   approved contact, or written admin/contract-owner approval as external proof;
   hosted MCP service data as scope; curated support-packet export; security,
   abuse, audit, legal, backup, and out-of-custody exclusions; no public SLA;
-  and Jason Lankow as escalation owner.
+  and Brandcode Studio Ops as escalation owner.
 - Draft legal/subprocessor language exists in the brief as useful review input,
   but it is not approved public launch copy.
 - No code changed. Verification was docs-only with `git diff --check` and
@@ -226,7 +226,7 @@ M001-L11 completed hosted package asset proof for the UCS package-data fixture:
 M001-L12 completed multi-client battle testing:
 
 - The empty Preview `BRANDCODE_MCP_TEST_KEYS` value was removed and replaced with fresh staging-only full/read entries for the `brandcode` slug through Vercel's interactive env flow.
-- Staging was redeployed and aliased to `https://mcp.staging.brandcode.studio`; latest deployment is `https://brandsystem-eipxqt3go-column-five.vercel.app`.
+- Staging was redeployed and aliased to `https://mcp.staging.brandcode.studio`; latest deployment is `<deployment-url>`.
 - Hosted smoke passed with full/read key postures and package-safe asset id `brandcode:logo:c5-logomark-red.svg`.
 - MCP Inspector `tools/list` returned the locked 8-tool Phase 0 order.
 - MCP Inspector `get_brand_asset` returned package-safe custody, package-path delivery, and no raw private/provider URL.
@@ -256,7 +256,7 @@ M001-L14 completed the hosted terms and rate-limit gate:
   `status: "not_reported_by_staging"` and reported `release_gate: "blocked"`.
   After L19 and the named-owner decision, hosted-route status reports
   `active_pre_release_in_process` with blocker owner
-  `Jason Lankow / Brandcode Studio Ops <jlankow@columnfive.com>`.
+  `Brandcode Studio Ops`.
 - `SECURITY.md` now names the hosted-service release gate, feedback/history
   retention gap, custody limits, and rate-limit/abuse owner requirement.
 - README and `llms.txt` now qualify hosted Use MCP access as authorized and
@@ -350,8 +350,8 @@ M001-L19 completed hosted rate-limit and abuse posture hardening:
 - No release, npm publish, public MCP directory submission, public listing
   change, hosted tool addition, selected-kit default behavior, UCS change, or
   custody relaxation happened.
-- Jason named the pre-release abuse response owner as Jason Lankow /
-  Brandcode Studio Ops `<jlankow@columnfive.com>`, with authority to revoke,
+- The maintainer named Brandcode Studio Ops as the pre-release abuse response
+  owner, with authority to revoke,
   rotate, suspend, or throttle hosted Brandcode MCP API keys for abuse, leaked
   keys, excessive traffic, security risk, or service-stability risk.
 - Jason chose durable shared hosted rate limiting as the next lane before broad
@@ -382,7 +382,7 @@ M001-L20 completed durable shared rate-limit implementation locally:
   `npm audit --audit-level=high`.
 - Hosted durable-store proof is now complete. Jason provisioned Vercel/Upstash
   KV/Redis Preview env, fresh Preview was deployed at
-  `https://brandsystem-kqrdhx4pe-column-five.vercel.app`, and staging was
+  `<deployment-url>`, and staging was
   re-aliased to `https://mcp.staging.brandcode.studio`.
 - `brand_status` through the MCP Streamable HTTP client reported
   `rate_limits.status: "active_durable_shared"` with
@@ -407,9 +407,9 @@ M001-L21 completed hosted retention/export/deletion policy hardening:
   source/package separation from hosted service access.
 - The policy states that hosted MCP does not expose public self-serve deletion
   or export tools for hosted feedback/history.
-- During pre-release, deletion/export requests route to Jason Lankow /
-  Brandcode Studio Ops for manual review through Brandcode/UCS operations.
-- Public launch remains blocked until Jason/legal/ops approve deletion/export
+- During pre-release, deletion/export requests route to Brandcode Studio Ops
+  for manual review through Brandcode/UCS operations.
+- Public launch remains blocked until maintainer/legal/ops approve deletion/export
   requester authorization, scope, export format, response windows, support
   escalation, and any required legal/subprocessor language.
 - Updated `SECURITY.md`, `README.md`, `llms.txt`, the hosted terms gate, and
@@ -490,8 +490,8 @@ M001-L25 completed the client-configuration dry run:
 - Fresh staging-only `bck_test_` full/read keys were generated and installed in
   Vercel Preview `BRANDCODE_MCP_TEST_KEYS` for all Preview branches without
   printing or committing key values.
-- Fresh Preview deployment `dpl_E45BFFLXS2H2BJWz9TvBuZv8Cgtb` was created at
-  `https://brandsystem-umyitawby-column-five.vercel.app`.
+- Fresh Preview deployment `<deployment-id>` was created at
+  `<deployment-url>`.
 - `https://mcp.staging.brandcode.studio` was re-aliased to that deployment.
 - Hosted smoke passed against
   `https://mcp.staging.brandcode.studio/brandcode` with asset id
@@ -532,7 +532,7 @@ M001-L27 completed the limited-client support intake ledger:
   id/label, owner, escalation owner, status, evidence link, redaction check,
   next action, and resolution.
 - The status vocabulary includes `blocked_decision`, `blocked_custody`, and
-  `blocked_secret` so support can stop truthfully when a Jason/legal/ops
+  `blocked_secret` so support can stop truthfully when a maintainer/legal/ops
   decision, custody repair, or secret containment path is required.
 - Deletion/export remains manual pre-release operations review through
   Brandcode Studio Ops. No self-serve deletion/export operation, public
@@ -632,7 +632,7 @@ M001-L08 closed with hosted custody proof and a package fixture blocker:
 - Private-provider-only asset responses are classified as `blocked` when the MCP truthfully marks the asset unsafe for MCP delivery and exposes no raw private/provider URL.
 - `src/hosted/tools/assets.ts` now blocks private-looking `packageUrl` values instead of treating them as package-safe.
 - `test/hosted/tools.test.ts` covers private-looking package URL custody.
-- Hosted proof ran against `https://mcp.staging.brandcode.studio/brandcode` on deployment `https://brandsystem-qhfz5p7o6-column-five.vercel.app`.
+- Hosted proof ran against `https://mcp.staging.brandcode.studio/brandcode` on deployment `<deployment-url>`.
 - Selected asset id: `brandcode:logo:c5-logomark-red.svg`.
 - `list_brand_assets` returned six assets and `custody_safe: true`.
 - All six staging assets currently report `delivery_ref.posture: "blocked_private_provider_url"`.
@@ -676,7 +676,7 @@ Latest hosted proof:
 - Endpoint: `https://mcp.staging.brandcode.studio/brandcode`
 - Package-safe asset id: `brandcode:logo:c5-logomark-red.svg`
 - Latest client-config proof deployment:
-  `https://brandsystem-umyitawby-column-five.vercel.app`
+  `<deployment-url>`
 - Latest client-config proof:
   hosted smoke passed with `ok: true`, `status: "pass"`, `fail: 0`,
   `blocked: 0`, and `skipped: 0`; Claude Code called `brand_status` and
@@ -685,13 +685,13 @@ Latest hosted proof:
   `asset_delivery_posture: "package_safe"`, `safe_for_mcp: true`, and no raw
   private/provider URL exposure.
 - Latest durable rate-limit proof deployment:
-  `https://brandsystem-kqrdhx4pe-column-five.vercel.app`
+  `<deployment-url>`
 - Latest durable rate-limit proof:
   `brand_status.rate_limits.status: "active_durable_shared"` with
   `enforcement: "durable_shared_redis_fixed_window"`.
-- Latest multi-client proof deployment: `https://brandsystem-eipxqt3go-column-five.vercel.app`
-- Earlier asset-custody deployment: `https://brandsystem-qhfz5p7o6-column-five.vercel.app`
-- Earlier feedback-proof deployment: `https://brandsystem-oj1iwfm13-column-five.vercel.app`
+- Latest multi-client proof deployment: `<deployment-url>`
+- Earlier asset-custody deployment: `<deployment-url>`
+- Earlier feedback-proof deployment: `<deployment-url>`
 - Service-token env: `BRANDCODE_MCP_SERVICE_TOKEN`
 - `brand_feedback` append proof: `append_status: recorded`
 - `get_brand_asset` package delivery proof: passed with `delivery_ref_kind: "package_path"` and no raw private/provider URL exposure.
@@ -739,7 +739,7 @@ operations, or relax custody.
   Final legal/subprocessor launch language, future public package/source
   approval, and explicit release approval remain launch blockers.
 - Rate limits have command-backed hosted durable shared Redis REST proof on the staging MCP route; local/test traffic can still use the in-process fallback when no shared store env exists.
-- Pre-release abuse response owner is Jason Lankow / Brandcode Studio Ops `<jlankow@columnfive.com>`, with authority to revoke, rotate, suspend, or throttle hosted Brandcode MCP API keys for abuse, leaked keys, excessive traffic, security risk, or service-stability risk.
+- Pre-release abuse response owner is Brandcode Studio Ops, with authority to revoke, rotate, suspend, or throttle hosted Brandcode MCP API keys for abuse, leaked keys, excessive traffic, security risk, or service-stability risk.
 - Directory metadata for Brandcode Use is deferred until hosted terms/rate-limit posture is settled.
 - CI hardening is resolved by M001-L18.
 - Hosted rate-limit/abuse posture is no longer vague: `brand_status` reports

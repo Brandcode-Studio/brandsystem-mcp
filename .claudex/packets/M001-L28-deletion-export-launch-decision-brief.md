@@ -13,7 +13,7 @@ M001-L21 documented hosted data-policy truth and M001-L27 added a support
 intake ledger that routes deletion/export requests to manual pre-release ops
 review.
 
-The remaining launch blocker is not another support template. Jason/legal/ops
+The remaining launch blocker is not another support template. Maintainer/legal/ops
 still need a compact decision brief for public launch language: who can request
 deletion/export, how authorization is verified, which systems are in scope,
 what export format is allowed, what response windows can be promised, what
@@ -34,7 +34,7 @@ Inspect first:
 
 Implement narrowly:
 
-- Add a compact Jason/legal/ops decision brief under `specs/`.
+- Add a compact maintainer/legal/ops decision brief under `specs/`.
 - Separate current pre-release manual review from any future public launch
   promise.
 - Frame options for requester authorization, deletion/export scope, export
@@ -58,13 +58,13 @@ Implement narrowly:
 - No production-client key generation unless Jason explicitly asks in-thread.
 - No self-serve deletion/export tool implementation.
 - No public SLA, legal terms, deletion/export timelines, or launch copy unless
-  Jason/legal/ops approve it.
+  maintainer/legal/ops approve it.
 - No secret values in docs, commits, logs, or examples.
 
 ## Acceptance
 
 - Done lane prepared a decision brief, not an implied approval.
-- Brief names the exact Jason/legal/ops decisions needed before public launch
+- Brief names the exact maintainer/legal/ops decisions needed before public launch
   language.
 - Brief preserves manual pre-release deletion/export review posture until those
   decisions are made.
@@ -94,11 +94,11 @@ Result:
 - Current pre-release deletion/export remains manual Brandcode Studio Ops
   review.
 - Jason approved the pre-release operating posture after this lane closed:
-  requester authorization is brand owner/admin or Jason as Brandcode Studio
+  requester authorization is brand owner/admin or Brandcode Studio
   Ops; authority proof is brand instance admin status or, for the internal
   Column Five Brandcode instance, verified `columnfivemedia.com` /
   `columnfive.com` email; scope is hosted MCP service data; exports are curated
   support packets; security/legal/backups/out-of-custody data remain excluded.
 - Public launch language remains blocked on final legal/subprocessor review.
-- No next Ready lane is left because the named Jason/legal/ops launch decision
+- No next Ready lane is left because the named maintainer/legal/ops launch decision
   is now the blocker.

@@ -41,7 +41,7 @@ The approved posture is:
 M001-L21 records the current pre-release data-policy draft in
 `specs/brandcode-mcp-hosted-data-policy.md`. That draft clarifies the approved
 limited/review-oriented retention posture and names the remaining
-Jason/legal/ops deletion/export decisions.
+maintainer/legal/ops deletion/export decisions.
 
 M001-L22 records the package/source posture decision brief in
 `specs/brandcode-mcp-package-source-posture-decision-brief.md`. That brief

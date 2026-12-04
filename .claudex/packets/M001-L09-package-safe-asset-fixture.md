@@ -120,7 +120,7 @@ No MCP code changed in L09.
 Latest proof target from M001-L08:
 
 - Endpoint: `https://mcp.staging.brandcode.studio/brandcode`
-- Deployment: `https://brandsystem-qhfz5p7o6-column-five.vercel.app`
+- Deployment: `<deployment-url>`
 - Blocked asset id: `brandcode:logo:c5-logomark-red.svg`
 
 L08 hosted result:

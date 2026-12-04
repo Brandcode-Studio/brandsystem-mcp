@@ -27,7 +27,7 @@ Hard constraints:
   readiness.
 - Jason approval is a hard blocker for any release or publish action.
 - If retention/deletion/export cannot be finalized from existing approved
-  posture, name the exact Jason/legal/ops decision blocker instead of smoothing
+  posture, name the exact maintainer/legal/ops decision blocker instead of smoothing
   it over.
 - Preserve untracked `.claude/` and `prompt`.
 

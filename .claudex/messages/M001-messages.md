@@ -95,7 +95,7 @@ The hosted MCP service-token env name was normalized to `BRANDCODE_MCP_SERVICE_T
 Staging proof:
 
 - Alias: `https://mcp.staging.brandcode.studio/brandcode`
-- Deployment: `https://brandsystem-oj1iwfm13-column-five.vercel.app`
+- Deployment: `<deployment-url>`
 - Command: `npm run smoke:hosted-mcp -- --json`
 
 Passed:
@@ -256,7 +256,7 @@ proof against a stable Brandcode asset id.
 Proof target:
 
 - Endpoint: `https://mcp.staging.brandcode.studio/brandcode`
-- Deployment: `https://brandsystem-qhfz5p7o6-column-five.vercel.app`
+- Deployment: `<deployment-url>`
 - Asset id: `brandcode:logo:c5-logomark-red.svg`
 
 Result:
@@ -507,7 +507,7 @@ Credential/proof-input repair:
 Deployment/proof target:
 
 - Latest staging deployment:
-  `https://brandsystem-eipxqt3go-column-five.vercel.app`
+  `<deployment-url>`
 - Alias: `https://mcp.staging.brandcode.studio`
 - Endpoint: `https://mcp.staging.brandcode.studio/brandcode`
 - Package-safe asset id: `brandcode:logo:c5-logomark-red.svg`
@@ -622,8 +622,8 @@ Gate decision:
 - The hosted terms/rate-limit gate is blocked, not satisfied.
 - `brand_status.rate_limits.status` remains `not_reported_by_staging`.
 - `brand_status.rate_limits.release_gate` is now `blocked`.
-- At L14 time, the named blocker owner was still
-  `Jason decision / Brandcode operations owner`.
+- At L14 time, the blocker owner was still a pending maintainer decision on
+  the Brandcode operations owner.
 - Public release requires command-backed rate-limit enforcement or a
   Jason-approved operations owner and abuse-handling policy.
 
@@ -864,8 +864,8 @@ custody relaxation happened.
 
 Next state:
 
-- Jason named the pre-release abuse response owner as Jason Lankow /
-  Brandcode Studio Ops `<jlankow@columnfive.com>`.
+- The maintainer named Brandcode Studio Ops as the pre-release abuse response
+  owner.
 - Owner authority covers revoking, rotating, suspending, or throttling hosted
   Brandcode MCP API keys for abuse, leaked keys, excessive traffic, security
   risk, or service-stability risk.
@@ -945,7 +945,7 @@ Proof actions:
 - Restored `BRANDCODE_MCP_TEST_KEYS` for Vercel Preview/all branches after
   rotating the generated test keys.
 - Deployed fresh Preview:
-  `https://brandsystem-kqrdhx4pe-column-five.vercel.app`.
+  `<deployment-url>`.
 - Re-aliased staging:
   `https://mcp.staging.brandcode.studio`.
 - Called `brand_status` through the MCP Streamable HTTP client against
@@ -999,9 +999,9 @@ Changed:
   separation.
 - Named the current deletion/export posture truthfully: hosted MCP has no
   public self-serve deletion or export tools for hosted feedback/history.
-- During pre-release, deletion/export requests route to Jason Lankow /
-  Brandcode Studio Ops for manual Brandcode/UCS operations review.
-- Public launch remains blocked until Jason/legal/ops approve requester
+- During pre-release, deletion/export requests route to Brandcode Studio Ops
+  for manual Brandcode/UCS operations review.
+- Public launch remains blocked until maintainer/legal/ops approve requester
   authorization, deletion/export scope, export package format, response
   windows, support escalation, and any required legal/subprocessor language.
 - Updated `SECURITY.md`, `README.md`, `llms.txt`,
@@ -1231,8 +1231,8 @@ Executed:
 - Installed the generated key bundle into Vercel Preview
   `BRANDCODE_MCP_TEST_KEYS` for all Preview branches without printing or
   committing key values.
-- Deployed fresh Preview `dpl_E45BFFLXS2H2BJWz9TvBuZv8Cgtb` at
-  `https://brandsystem-umyitawby-column-five.vercel.app`.
+- Deployed fresh Preview `<deployment-id>` at
+  `<deployment-url>`.
 - Re-aliased `https://mcp.staging.brandcode.studio` to that deployment.
 
 Proof:
@@ -1414,7 +1414,7 @@ relaxation, package/source posture change, production client key generation,
 self-serve deletion/export operation, public SLA, legal terms, or production
 endpoint proof happened.
 
-No next Ready lane is left because the next step is a named Jason/legal/ops
+No next Ready lane is left because the next step is a named maintainer/legal/ops
 decision blocker: approve or revise requester authorization, verification
 method, deletion/export scope, excluded systems, export format and delivery
 channel, response windows, escalation owner, and required legal/subprocessor
@@ -1454,7 +1454,7 @@ Purpose:
 - consolidate limited-client evidence into one staging/production/public
   go/no-go checklist;
 - keep public release and deletion/export launch language blocked until
-  Jason/legal/ops decisions are recorded;
+  maintainer/legal/ops decisions are recorded;
 - preserve Option 4 posture and avoid npm, directory, public listing, or
   release claims.
 
@@ -1473,8 +1473,8 @@ Recorded in:
 
 Decision posture:
 
-- Authorized requesters are brand owner/admin for the brand instance, or Jason
-  Lankow as Brandcode Studio Ops. For public operation, a recorded
+- Authorized requesters are brand owner/admin for the brand instance, or
+  Brandcode Studio Ops. For public operation, a recorded
   legal/contract contact is also acceptable when recorded for that client.
 - Authority proof is brand instance admin status or, for the internal Column
   Five Brandcode instance, verified `columnfivemedia.com` /
@@ -1493,7 +1493,7 @@ Decision posture:
   package-safe refs.
 - Response posture remains manual pre-release review with no public SLA or
   customer-facing timeline.
-- Escalation owner is Jason Lankow / Brandcode Studio Ops.
+- Escalation owner is Brandcode Studio Ops.
 - Draft legal/subprocessor language is accepted as useful review input, but
   public launch copy is not approved.
 
@@ -1575,8 +1575,8 @@ Redacted evidence:
 - Unauthenticated route check returned `401 missing_bearer` with slug
   `brandcode`, proving the route is reachable and bearer-gated.
 - Vercel inspect found Ready Preview deployment
-  `dpl_E45BFFLXS2H2BJWz9TvBuZv8Cgtb` at
-  `https://brandsystem-umyitawby-column-five.vercel.app`.
+  `<deployment-id>` at
+  `<deployment-url>`.
 - Latest pushed CI run `25705113500` remains green on
   `201ee36d8c140e811950eb4e7d9d69a64a5a08db`.
 - Local `.env.local` contains only `VERCEL_OIDC_TOKEN`; no staging full/read
@@ -1621,14 +1621,14 @@ Actions:
 - Installed the key bundle as sensitive all-Preview
   `BRANDCODE_MCP_TEST_KEYS` through the Vercel API with `gitBranch: null`.
 - Deployed fresh Preview
-  `https://brandsystem-pwnz9m3oy-column-five.vercel.app`.
+  `<deployment-url>`.
 - Re-aliased `https://mcp.staging.brandcode.studio` to that deployment.
 - Used the temp keys for proof and removed them locally afterward.
 
 Fresh proof:
 
 - Vercel inspect found Ready Preview deployment
-  `dpl_4aQ9vVdsXC6SD5u7TMqXZKs4eCQC`.
+  `<deployment-id>`.
 - Hosted smoke against
   `https://mcp.staging.brandcode.studio/brandcode` passed at
   `2026-05-12T02:25:44.680Z`: `ok: true`, `status: "pass"`,
@@ -1667,7 +1667,7 @@ relaxation, production client key generation, self-serve deletion/export
 operation, public SLA, legal terms, or production endpoint proof happened.
 
 No next Ready lane remains because the next useful actions are named
-Jason/legal/ops decision blockers: explicit production proof/live-key
+maintainer/legal/ops decision blockers: explicit production proof/live-key
 approval, final public legal/subprocessor launch language, future public
 package/source approval, directory metadata, and explicit release approval.
 
@@ -1847,7 +1847,7 @@ Repaired:
 
 - Added `mcp.brandcode.studio` to the linked `brandsystem-mcp` Vercel project.
 - `vercel alias ls` now shows
-  `brandsystem-az14haxle-column-five.vercel.app -> mcp.brandcode.studio`.
+  `<deployment-host> -> mcp.brandcode.studio`.
 - Added Production `BRANDCODE_MCP_ENV=production`.
 
 Still blocked:

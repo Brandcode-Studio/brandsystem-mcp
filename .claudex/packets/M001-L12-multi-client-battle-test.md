@@ -165,7 +165,7 @@ Credential/proof-input repair:
 Deployment/proof target:
 
 - Latest staging deployment:
-  `https://brandsystem-eipxqt3go-column-five.vercel.app`
+  `<deployment-url>`
 - Alias: `https://mcp.staging.brandcode.studio`
 - MCP endpoint: `https://mcp.staging.brandcode.studio/brandcode`
 - Package-safe asset id: `brandcode:logo:c5-logomark-red.svg`

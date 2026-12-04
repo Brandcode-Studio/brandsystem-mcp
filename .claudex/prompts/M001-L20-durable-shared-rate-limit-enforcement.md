@@ -24,8 +24,7 @@ truthfully.
 Current truth:
 
 - M001-L19 added process-local fixed-window pre-release enforcement.
-- Pre-release abuse response owner is Jason Lankow / Brandcode Studio Ops
-  `<jlankow@columnfive.com>`.
+- Pre-release abuse response owner is Brandcode Studio Ops.
 - Owner authority covers revoke, rotate, suspend, or throttle hosted Brandcode
   MCP API keys for abuse, leaked keys, excessive traffic, security risk, or
   service-stability risk.

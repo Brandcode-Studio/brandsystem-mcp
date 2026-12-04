@@ -101,7 +101,7 @@ Recommended starting postures:
 
 ### Rotation And Revocation
 
-Jason Lankow / Brandcode Studio Ops `<jlankow@columnfive.com>` owns
+Brandcode Studio Ops owns
 pre-release abuse response and may revoke, rotate, suspend, or throttle hosted
 Brandcode MCP API keys for abuse, leaked keys, excessive traffic, security
 risk, or service-stability risk.
@@ -224,7 +224,7 @@ Intake categories:
   stability risk.
 
 Deletion/export requests remain manual pre-release ops review through
-Brandcode/UCS operations. Public launch still requires Jason/legal/ops
+Brandcode/UCS operations. Public launch still requires maintainer/legal/ops
 approval of requester authorization, deletion/export scope, export package
 format, response windows, support escalation, and any required legal or
 subprocessor language.

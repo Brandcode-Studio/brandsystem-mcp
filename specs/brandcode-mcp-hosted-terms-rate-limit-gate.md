@@ -27,7 +27,7 @@ all remaining public-launch gates are satisfied, including:
 - `brand_status` reports active per-brand rate-limit enforcement with
   command-backed durable/shared enforcement evidence; and
 - final deletion/export request handling and public launch language are
-  approved by Jason/legal/ops; and
+  approved by maintainer/legal/ops; and
 - `@brandcode/mcp` package/source posture is decided; and
 - Jason explicitly approves the final public release path.
 
@@ -40,7 +40,7 @@ all remaining public-launch gates are satisfied, including:
 | `brand_feedback` retention | Drafted for pre-release / launch blocked | `brand_feedback` is explicit append-only review input in UCS history. Public launch still needs final deletion/export language, support SLA, and legal/ops wording. |
 | `brand_history` visibility | Drafted for pre-release / launch blocked | `brand_history` returns compact scoped redacted summaries. Public launch still needs final deletion/export language, support SLA, and legal/ops wording. |
 | Private custody | Pass for current implementation, gated for launch language | Keep package-safe delivery only. Do not expose raw private provider URLs, private blob URLs, service-token data, or raw custody paths. |
-| Abuse handling | Pre-release owner approved; public launch language blocked | Jason Lankow / Brandcode Studio Ops `<jlankow@columnfive.com>` owns pre-release abuse response and may revoke, rotate, suspend, or throttle keys. Public release still needs final support/security language. |
+| Abuse handling | Pre-release owner approved; public launch language blocked | Brandcode Studio Ops owns pre-release abuse response and may revoke, rotate, suspend, or throttle keys. Public release still needs final support/security language. |
 | Rate limits | Staging proof complete / release blocked | M001-L20 added optional durable shared Redis REST enforcement and `brand_status` reporting. Hosted staging proof now reports `active_durable_shared`; Jason release approval is still required before broad public release. |
 | "Free in v1" copy | Jason decision | Decide whether this is public pricing copy, private beta posture, or launch-deferred language. |
 | `@brandcode/mcp` package/source | Jason decision | Decide MIT, proprietary, dual-positioned, or service-only posture before npm/package/listing work. |
@@ -76,7 +76,7 @@ public listing changes.
   `enforcement: "durable_shared_redis_fixed_window"` using
   `KV_REST_API_URL/KV_REST_API_TOKEN`.
 - `brand_status.rate_limits.blocker_owner` is
-  `Jason Lankow / Brandcode Studio Ops <jlankow@columnfive.com>`.
+  `Brandcode Studio Ops`.
 - The durable limiter is a Redis REST fixed-window guard keyed by environment,
   brand slug, and key id. It uses
   `BRANDCODE_MCP_RATE_LIMIT_REDIS_REST_URL` /
@@ -91,8 +91,7 @@ public listing changes.
   fails closed with `503 rate_limit_unavailable` before MCP tool dispatch.
 - M001-L20 completed hosted Redis/KV proof on the staging route. This is
   command-backed pre-release proof, not public release approval.
-- Pre-release abuse response owner: Jason Lankow / Brandcode Studio Ops
-  `<jlankow@columnfive.com>`.
+- Pre-release abuse response owner: Brandcode Studio Ops.
 - Pre-release authority: the owner may revoke, rotate, suspend, or throttle
   hosted Brandcode MCP API keys for abuse, leaked keys, excessive traffic,
   security risk, or service-stability risk.

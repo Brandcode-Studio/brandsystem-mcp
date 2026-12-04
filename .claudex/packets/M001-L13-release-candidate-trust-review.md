@@ -65,7 +65,7 @@ Review the pre-release trust posture across:
 M001-L12 proof passed on 2026-05-09:
 
 - Latest staging deployment:
-  `https://brandsystem-eipxqt3go-column-five.vercel.app`
+  `<deployment-url>`
 - Alias: `https://mcp.staging.brandcode.studio`
 - Hosted smoke passed with `fail: 0`, `blocked: 0`, `skipped: 0`.
 - MCP Inspector returned the locked 8-tool order.

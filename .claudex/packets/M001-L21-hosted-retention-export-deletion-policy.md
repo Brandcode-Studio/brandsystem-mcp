@@ -41,7 +41,7 @@ Implement narrowly:
   - package-safe assets may be served, raw private/provider URLs must not be
     exposed;
   - retention/deletion/export posture is either explicitly defined or named as
-    a Jason/legal/ops decision blocker;
+    a maintainer/legal/ops decision blocker;
   - source/package license posture is separate from hosted service access.
 - Update `SECURITY.md`, `README.md`, `llms.txt`, the sprint board, messages,
   and `HANDOFF.md` so they point to the same truth.
@@ -63,7 +63,7 @@ Implement narrowly:
 ## Acceptance
 
 - Done: the hosted data policy is documented without implying release approval.
-- Done: unsettled deletion/export decisions are named as Jason/legal/ops
+- Done: unsettled deletion/export decisions are named as maintainer/legal/ops
   blockers before public launch.
 - Done: Security/README/llms/sprint/HANDOFF language is aligned.
 - Done: `git diff --check` passes.
@@ -87,7 +87,7 @@ Implement narrowly:
 - Added `specs/brandcode-mcp-hosted-data-policy.md`.
 - Clarified that feedback/history retention is limited and review-oriented for
   pre-release, while final deletion/export launch language remains a
-  Jason/legal/ops blocker.
+  maintainer/legal/ops blocker.
 - Kept source/package license posture separate from hosted service access.
 - Kept `brand_status.rate_limits.release_gate` blocked; no hosted tools,
   custody code, listing metadata, release, publish, or directory submission

@@ -60,8 +60,8 @@ Implement narrowly:
 - Done: added a usable operator runbook for limited-client Brandcode MCP key
   ops.
 - Done: runbook has separate staging and production paths.
-- Done: runbook names Jason Lankow / Brandcode Studio Ops
-  `<jlankow@columnfive.com>` as the pre-release abuse/key owner.
+- Done: runbook names Brandcode Studio Ops as the pre-release abuse/key
+  owner.
 - Done: runbook includes redacted proof templates for smoke and real-client
   config runs.
 - Done: runbook preserves Option 4 posture and does not imply public

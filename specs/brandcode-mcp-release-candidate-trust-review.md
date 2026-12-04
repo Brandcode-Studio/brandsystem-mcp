@@ -33,7 +33,7 @@ directory metadata package.
 - The local M001 stack from `c4dc704` through `931aedb` has not been pushed, so
   GitHub CI has not run on the current pre-release hardening docs/proof stack.
 - Latest hosted proof from M001-L12:
-  - staging deployment `https://brandsystem-eipxqt3go-column-five.vercel.app`
+  - staging deployment `<deployment-url>`
   - alias `https://mcp.staging.brandcode.studio`
   - hosted smoke passed with `fail: 0`, `blocked: 0`, `skipped: 0`
   - MCP Inspector returned the locked 8-tool order

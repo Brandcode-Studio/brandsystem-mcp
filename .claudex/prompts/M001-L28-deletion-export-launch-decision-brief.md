@@ -28,13 +28,13 @@ Starting truth:
   distribution, no npm publish, and no directory submission.
 - The hosted data policy and support ledger both preserve deletion/export as
   manual pre-release ops review.
-- Public launch remains blocked until Jason/legal/ops approve deletion/export
+- Public launch remains blocked until maintainer/legal/ops approve deletion/export
   requester authorization, scope, export format, response windows, escalation,
   and legal/subprocessor language.
 
 Required work:
 
-1. Add a compact Jason/legal/ops decision brief under `specs/`.
+1. Add a compact maintainer/legal/ops decision brief under `specs/`.
 2. Separate current manual pre-release review from any future public launch
    promise.
 3. Frame clear options or decision rows for requester authorization,
@@ -55,7 +55,7 @@ Do not:
 - issue production keys;
 - implement self-serve deletion/export tools;
 - promise public SLA, legal terms, deletion/export timelines, or launch copy
-  without Jason/legal/ops approval;
+  without maintainer/legal/ops approval;
 - write secrets to docs, commits, logs, or examples.
 
 Verification:

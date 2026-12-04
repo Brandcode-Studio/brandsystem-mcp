@@ -26,7 +26,7 @@ keys, self-serve deletion/export, new hosted tools, custody relaxation, or
 public service availability claims.
 
 Deletion/export requests remain manual pre-release operations review through
-Brandcode Studio Ops until Jason/legal/ops approve public launch language.
+Brandcode Studio Ops until maintainer/legal/ops approve public launch language.
 
 ## How To Use This Ledger
 
@@ -47,7 +47,7 @@ Required setup for every client ledger:
 | Key posture | `[read-only / check-enabled / feedback-enabled / full controlled proof]` |
 | Non-secret key id / label | `[prefix-safe label, hash, or operator label only]` |
 | Support owner | `[name / email / team]` |
-| Escalation owner | `Jason Lankow / Brandcode Studio Ops <jlankow@columnfive.com>` |
+| Escalation owner | `Brandcode Studio Ops` |
 | Support intake channel | `[email / channel / tracker link]` |
 | Deletion/export intake | `Manual pre-release ops review through Brandcode Studio Ops` |
 | Evidence folder / tracker | `[redacted link]` |
@@ -77,7 +77,7 @@ Use a small status set so support posture stays readable:
 | `triaging` | Owner is identifying category, scope, and evidence. |
 | `waiting_on_client` | Client needs to provide non-secret context or confirm impact. |
 | `waiting_on_ops` | Brandcode Studio Ops needs to review, rotate, revoke, or approve a path. |
-| `blocked_decision` | A named Jason/legal/ops decision is required before action. |
+| `blocked_decision` | A named maintainer/legal/ops decision is required before action. |
 | `blocked_custody` | The request needs package-safe asset repair or custody review. |
 | `blocked_secret` | Evidence may contain a secret and needs containment/redaction before review. |
 | `in_progress` | Accepted work is underway. |
@@ -102,7 +102,7 @@ public support entitlement, or self-serve deletion/export.
 | Non-secret key id / label | `[no raw bearer key]` |
 | MCP client | `[Claude Code / MCP Inspector / Cursor / other / unknown]` |
 | Owner | `[support owner]` |
-| Escalation owner | `[ops / engineering / Jason/legal/ops decision]` |
+| Escalation owner | `[ops / engineering / maintainer/legal/ops decision]` |
 | Status | `[status vocabulary]` |
 | Evidence link | `[redacted link]` |
 | Redaction check | `[passed / needs redaction / blocked_secret]` |
@@ -198,7 +198,7 @@ Current posture:
 
 Deletion/export remains manual pre-release operations review. Record the
 request, requester context, brand slug, data category, evidence location, and
-Jason/legal/ops decision need. Do not promise response windows, public SLA,
+maintainer/legal/ops decision need. Do not promise response windows, public SLA,
 export package format, legal outcome, or self-serve tooling.
 
 Required fields:
@@ -211,7 +211,7 @@ Required fields:
 | Requested action | `[delete / export / inspect / correct / unknown]` |
 | Authorization posture | `[approved / needs verification / blocked_decision]` |
 | Systems possibly in scope | `[Brandcode / UCS history / hosted package / support tracker / unknown]` |
-| Decision owner | `Jason/legal/ops` |
+| Decision owner | `maintainer/legal/ops` |
 | Current status | `Manual pre-release ops review` |
 
 Public launch still requires approval of requester authorization,
@@ -343,7 +343,7 @@ rotate if needed, then replace the evidence with a redacted summary.
   "data_category": "feedback/history",
   "authorization_posture": "needs verification",
   "status": "blocked_decision",
-  "decision_owner": "Jason/legal/ops",
+  "decision_owner": "maintainer/legal/ops",
   "next_action": "Manual pre-release ops review; no public response window promised",
   "raw_secret_present": false
 }

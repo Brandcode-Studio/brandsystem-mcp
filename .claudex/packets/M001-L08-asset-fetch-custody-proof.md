@@ -93,7 +93,7 @@ L08 completed as custody proof with a real upstream package-fixture blocker.
 Deployed proof target:
 
 - Staging URL: `https://mcp.staging.brandcode.studio/brandcode`
-- Deployment: `https://brandsystem-qhfz5p7o6-column-five.vercel.app`
+- Deployment: `<deployment-url>`
 - Selected asset id: `brandcode:logo:c5-logomark-red.svg`
 
 Hosted findings:

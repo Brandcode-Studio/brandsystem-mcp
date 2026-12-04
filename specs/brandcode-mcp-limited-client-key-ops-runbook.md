@@ -34,7 +34,7 @@ or new hosted tools.
 
 Pre-release abuse/key owner:
 
-`Jason Lankow / Brandcode Studio Ops <jlankow@columnfive.com>`
+`Brandcode Studio Ops`
 
 The owner may revoke, rotate, suspend, or throttle hosted Brandcode MCP API
 keys for abuse, leaked keys, excessive traffic, security risk, client offboard,
@@ -343,7 +343,7 @@ Client proof rules:
 | Raw key stored where | `[secret manager / operator temp only / not recorded]` |
 | Scopes | `[read / check / feedback]` |
 | Owner | `[operator / team]` |
-| Abuse/key owner | `Jason Lankow / Brandcode Studio Ops <jlankow@columnfive.com>` |
+| Abuse/key owner | `Brandcode Studio Ops` |
 | Rotation/review date | `[date / event]` |
 | Revocation path | `[Vercel env rotation / key store delete / validator update]` |
 
