@@ -246,6 +246,8 @@ describe("review_taste scope", () => {
     expect(description).toContain("truncated true cannot be approved here");
     expect(description).toContain("text_altered true");
     expect(description).toContain("link redacted");
+    expect(description).toContain("Brandcode Studio refuses an approve of either one too");
+    expect(description).not.toContain("advisory");
   });
 });
 
@@ -717,6 +719,39 @@ describe("review_taste items altered for display", () => {
   it("does not mark a quarantined capture, which is listed without text", async () => {
     const { item } = await listOne(INJECTION, { quarantined: true });
     expect(item).toMatchObject({ quarantined: true, text: null, text_altered: false });
+  });
+
+  it("hands Studio's 422 text_altered_for_display back with a next step to Studio", async () => {
+    const fetchMock = stubReview(() =>
+      jsonResponse(
+        { ok: false, code: TEXT_ALTERED_FOR_DISPLAY, message: "Decide this item in Studio." },
+        422,
+      ),
+    );
+    const { client } = await connectClient(buildContext());
+    const json = await call(client, "review_taste", {
+      action: "approve",
+      candidate_id: "hosted-taste-acme-001",
+      expected_text_sha256: HASH,
+      reach: "brand",
+    });
+    expect(reviewCalls(fetchMock)).toHaveLength(1);
+    expect(json).toMatchObject({
+      error: TEXT_ALTERED_FOR_DISPLAY,
+      upstream_status: 422,
+      canonical_mutation: false,
+      candidate_id: "hosted-taste-acme-001",
+    });
+    expect(whatHappened(json)).toContain("Brandcode Studio refused");
+    expect(whatHappened(json)).toContain("Nothing was decided");
+    expect(whatHappened(json)).not.toContain("may not have been recorded");
+    const steps = nextSteps(json);
+    expect(steps).toContain("link redacted");
+    expect(steps).toContain("cannot be approved here");
+    expect(steps).toContain("decide it in Brandcode Studio");
+    expect(steps).toContain("Defer and reject still work here");
+    expect(steps).not.toContain("retry in a moment");
+    expectNoSecrets(json);
   });
 });
 
