@@ -20,7 +20,7 @@ function usage() {
 Smoke a hosted Brandcode MCP Streamable HTTP endpoint without hardcoded secrets.
 
 Required for live proof:
-  BRANDCODE_MCP_SMOKE_URL       Hosted endpoint, e.g. https://mcp.staging.brandcode.studio/{slug}
+  BRANDCODE_MCP_SMOKE_URL       Hosted endpoint, e.g. https://mcp.brandcode.studio/{slug}
   BRANDCODE_MCP_SMOKE_FULL_KEY  Bearer key with read, check, and feedback scopes
 
 Optional proof inputs:
@@ -176,7 +176,7 @@ function classifyConnectionError(error) {
     return {
       status: "blocked",
       detail:
-        "Hosted MCP could not check the key: Brandcode Studio rejected the deployment's own service token. Check BRANDCODE_MCP_READ_SERVICE_TOKEN (or BRANDCODE_MCP_SERVICE_TOKEN) on both deployments",
+        "Hosted MCP could not check the key: Brandcode Studio rejected the deployment's own service token. Check that BRANDCODE_MCP_READ_SERVICE_TOKEN matches on both deployments",
     };
   }
   if (/invalid_token|slug_forbidden|missing_bearer/i.test(message)) {
@@ -193,7 +193,7 @@ function classifyConnectionError(error) {
     return {
       status: "blocked",
       detail:
-        "Endpoint was not reachable as a normal external MCP client; resolve Vercel deployment protection or provide a reachable staging endpoint",
+        "Endpoint was not reachable as a normal external MCP client; resolve Vercel deployment protection or provide a reachable endpoint",
     };
   }
   return {
@@ -461,7 +461,7 @@ async function run() {
     const historyError = assertNoToolError("brand_history", history, {
       blockedErrors: {
         ucs_auth:
-          "Hosted UCS read service token rejected or missing; set BRANDCODE_MCP_READ_SERVICE_TOKEN (or BRANDCODE_MCP_SERVICE_TOKEN) in the hosted deployment before history proof",
+          "Hosted UCS read service token rejected or missing; set BRANDCODE_MCP_READ_SERVICE_TOKEN in the hosted deployment before history proof",
       },
     });
     checks.push(
@@ -493,7 +493,7 @@ async function run() {
       const feedbackError = assertNoToolError("brand_feedback", feedback, {
         blockedErrors: {
           ucs_auth:
-            "Hosted UCS write service token rejected or missing; provision BRANDCODE_MCP_WRITE_SERVICE_TOKEN (or BRANDCODE_MCP_SERVICE_TOKEN) in the hosted deployment before feedback append proof",
+            "Hosted UCS write service token rejected or missing; provision BRANDCODE_MCP_WRITE_SERVICE_TOKEN in the hosted deployment before feedback append proof",
         },
       });
       checks.push(

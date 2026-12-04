@@ -3,6 +3,9 @@
 **Status:** Current alignment note for M001 v0.1 proof
 **Date:** 2026-05-08
 **Depends on:** `specs/brandcode-mcp-phase-0-lock.md`, UCS portable runtime package artifact work through S037, M001-L01 hosted smoke harness
+**Hosted staging:** retired on 2026-12-03. `mcp.staging.brandcode.studio`
+no longer serves requests, so `https://mcp.brandcode.studio/{slug}` is the
+only hosted endpoint. Staging endpoints and proofs below are kept as history.
 
 ## Purpose
 

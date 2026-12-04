@@ -46,7 +46,10 @@ Before generating `bck_live_` keys or running production smoke:
    project target.
    - Current Vercel instruction: set `A mcp.brandcode.studio 76.76.21.21`
      at the third-party DNS provider, or move nameservers to Vercel.
-2. Configure Production `BRANDCODE_MCP_SERVICE_TOKEN`.
+2. Configure Production `BRANDCODE_MCP_READ_SERVICE_TOKEN` and
+   `BRANDCODE_MCP_WRITE_SERVICE_TOKEN`, one token per audience. (This step
+   first named the single `BRANDCODE_MCP_SERVICE_TOKEN`, which is no longer
+   set on hosted deployments.)
 3. Configure Production durable shared rate-limit env using the accepted
    Redis REST env names.
    - Accepted current names include `KV_REST_API_URL` and

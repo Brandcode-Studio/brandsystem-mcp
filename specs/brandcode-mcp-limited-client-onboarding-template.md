@@ -8,6 +8,9 @@ package/source distribution for v0.1 limited-client work
 **Release posture:** no public release, npm publish, package metadata,
 directory submission, public listing copy, or production client key issuance
 without explicit Jason approval.
+**Hosted staging:** retired on 2026-12-03. `mcp.staging.brandcode.studio`
+no longer serves requests, so `https://mcp.brandcode.studio/[slug]` is the
+only hosted endpoint. Staging endpoints and proofs below are kept as history.
 
 ## How To Use This Template
 
@@ -26,8 +29,8 @@ and rotation path only.
 | Brand slug | `[slug]` |
 | Brand runtime source | `[Brandcode Studio brand / Full Brand Runtime package]` |
 | Client approval | `[Jason approval date / link / blocker]` |
-| Endpoint posture | `[staging proof / production access]` |
-| Endpoint | `https://mcp.staging.brandcode.studio/[slug]` or `https://mcp.brandcode.studio/[slug]` |
+| Endpoint posture | `[production access]` |
+| Endpoint | `https://mcp.brandcode.studio/[slug]` |
 | MCP client(s) | `[Claude Code / MCP Inspector / Cursor / other]` |
 | Operator owner | `[name / email]` |
 | Support intake | `[email / channel / issue tracker]` |
@@ -57,13 +60,9 @@ Planned keys:
 Use the hosted endpoint and a bearer key supplied through the target MCP
 client's secret handling path. Do not store the raw key in shared docs.
 
-Endpoint:
-
-```text
-https://mcp.staging.brandcode.studio/[slug]
-```
-
-Production endpoint, only after explicit approval:
+Endpoint, only after explicit production approval (the hosted staging
+endpoint `https://mcp.staging.brandcode.studio/[slug]` was retired on
+2026-12-03):
 
 ```text
 https://mcp.brandcode.studio/[slug]
@@ -73,7 +72,7 @@ Generic HTTP MCP configuration shape:
 
 ```json
 {
-  "url": "https://mcp.staging.brandcode.studio/[slug]",
+  "url": "https://mcp.brandcode.studio/[slug]",
   "headers": {
     "Authorization": "Bearer ${BRANDCODE_MCP_BEARER_KEY}"
   }
@@ -82,11 +81,12 @@ Generic HTTP MCP configuration shape:
 
 ## Smoke Command
 
-Run before handoff. Use staging keys for staging proof and production keys only
-after Jason explicitly approves production access.
+Run before handoff. The hosted staging endpoint was retired on 2026-12-03, so
+this runs against production with production keys, only after production
+access is explicitly approved.
 
 ```bash
-BRANDCODE_MCP_SMOKE_URL="https://mcp.staging.brandcode.studio/[slug]" \
+BRANDCODE_MCP_SMOKE_URL="https://mcp.brandcode.studio/[slug]" \
 BRANDCODE_MCP_SMOKE_FULL_KEY="[redacted full/check/feedback key]" \
 BRANDCODE_MCP_SMOKE_READ_KEY="[redacted read-only key]" \
 BRANDCODE_MCP_SMOKE_ASSET_ID="[package-safe asset id]" \

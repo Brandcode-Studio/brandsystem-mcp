@@ -9,6 +9,9 @@ package/source distribution for v0.1 limited-client work
 **Release posture:** no public release, npm publish, package metadata,
 directory submission, public listing copy, production client key issuance, or
 public support SLA without explicit Jason approval.
+**Hosted staging:** retired on 2026-12-03. `mcp.staging.brandcode.studio`
+no longer serves requests, so `https://mcp.brandcode.studio/[slug]` is the
+only hosted endpoint. Staging endpoints and proofs below are kept as history.
 
 ## Operator Summary
 
@@ -39,8 +42,8 @@ Required setup for every client ledger:
 | --- | --- |
 | Client / organization | `[approved client name]` |
 | Brand slug | `[slug]` |
-| Endpoint posture | `[staging proof / production access]` |
-| Endpoint | `https://mcp.staging.brandcode.studio/[slug]` or `https://mcp.brandcode.studio/[slug]` |
+| Endpoint posture | `[production access]` |
+| Endpoint | `https://mcp.brandcode.studio/[slug]` |
 | Key posture | `[read-only / check-enabled / feedback-enabled / full controlled proof]` |
 | Non-secret key id / label | `[prefix-safe label, hash, or operator label only]` |
 | Support owner | `[name / email / team]` |
@@ -113,8 +116,9 @@ public support entitlement, or self-serve deletion/export.
 ### Access Setup
 
 Record endpoint, slug, MCP client, expected key posture, and the exact setup
-step that failed. Confirm whether the client used the staging or production
-route and whether production access was explicitly approved.
+step that failed. Confirm the client used the production route (the hosted
+staging route was retired on 2026-12-03) and whether production access was
+explicitly approved.
 
 Good evidence:
 
@@ -268,7 +272,8 @@ Offboarding checklist:
 Never store these in the ledger:
 
 - raw bearer keys, including `bck_test_...` and `bck_live_...`;
-- `BRANDCODE_MCP_SERVICE_TOKEN` or any service-token value;
+- `BRANDCODE_MCP_READ_SERVICE_TOKEN`, `BRANDCODE_MCP_WRITE_SERVICE_TOKEN`, or
+  any other service-token value;
 - private/provider URLs, private Blob URLs, or signed URLs;
 - raw custody paths that could reveal provider/private storage internals;
 - raw Vercel sensitive env values;

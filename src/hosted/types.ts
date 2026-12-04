@@ -70,8 +70,11 @@ export interface HostedRuntimeOptions {
   /** UCS origin. Defaults to https://www.brandcode.studio. */
   ucsBaseUrl?: string;
   /**
-   * Single service token for hosted→UCS calls (UCS BRANDCODE_MCP_SERVICE_TOKEN).
-   * Used for any audience whose dedicated token below is not given.
+   * Fallback service token for any audience whose dedicated token below is not
+   * given. Both entries pass the read and write tokens explicitly
+   * (BRANDCODE_MCP_READ_SERVICE_TOKEN and BRANDCODE_MCP_WRITE_SERVICE_TOKEN);
+   * the legacy single BRANDCODE_MCP_SERVICE_TOKEN only fills a missing one
+   * (see env.ts).
    */
   ucsServiceToken: string;
   /**

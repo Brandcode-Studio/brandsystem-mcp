@@ -1,15 +1,18 @@
 # Brandcode MCP Limited Client Handoff Packet
 
-**Status:** Reusable packet for approved limited-client staging handoff
+**Status:** Reusable packet for approved limited-client handoff
 **Date:** 2026-05-12
 **Applies to:** hosted Brandcode MCP approved-client pre-release access
-**Default endpoint posture:** staging rehearsal unless production proof is
+**Default endpoint posture:** production only, once production proof is
 separately approved and proven
 **Package/source posture:** Option 4 - no public `@brandcode/mcp`
 package/source distribution for v0.1 limited-client work
 **Release posture:** public release, npm publish, MCP directory submission,
 public listing metadata, production launch claims, public deletion/export
 launch language, public SLA, and self-serve deletion/export remain blocked.
+**Hosted staging:** retired on 2026-12-03. `mcp.staging.brandcode.studio`
+no longer serves requests, so `https://mcp.brandcode.studio/[slug]` is the
+only hosted endpoint. Staging endpoints and proofs below are kept as history.
 
 ## Executive Readout
 
@@ -19,14 +22,15 @@ client or internal rehearsal user who has been approved for a specific brand
 slug and endpoint.
 
 Use this packet only after the per-client go/no-go checklist passes for the
-requested environment. For the current Column Five Brandcode read, staging is
-go for internal rehearsal. Production proof for the `brandcode` slug is
-authorized but blocked on production DNS and Vercel Production environment
-provisioning, so this packet does not authorize production client handoff.
+requested environment. The 2026-05-12 read below found staging go for internal
+rehearsal; that staging endpoint was retired on 2026-12-03. At that time,
+production proof for the `brandcode` slug was authorized but blocked on
+production DNS and Vercel Production environment provisioning. This packet
+does not by itself authorize production client handoff.
 
 ## Approved Claims
 
-For an approved staging client, it is accurate to say:
+For an approved client, it is accurate to say:
 
 - Brandcode MCP provides hosted MCP access to an approved brand runtime through
   a brand-scoped endpoint.
@@ -66,11 +70,8 @@ This handoff does not authorize or imply:
 
 Use the endpoint for the approved brand slug only.
 
-Staging endpoint shape:
-
-```text
-https://mcp.staging.brandcode.studio/[slug]
-```
+The hosted staging endpoint (`https://mcp.staging.brandcode.studio/[slug]`)
+was retired on 2026-12-03.
 
 Production endpoint shape, only after production proof is separately approved
 and passes:
@@ -83,7 +84,7 @@ Generic HTTP MCP configuration shape:
 
 ```json
 {
-  "url": "https://mcp.staging.brandcode.studio/[slug]",
+  "url": "https://mcp.brandcode.studio/[slug]",
   "headers": {
     "Authorization": "Bearer ${BRANDCODE_MCP_BEARER_KEY}"
   }
@@ -97,8 +98,9 @@ Client setup rules:
 - Do not paste bearer keys into shared docs, tickets, screenshots, logs,
   committed configs, or chat.
 - Do not share the endpoint/key pair outside the approved brand workflow.
-- Use the staging endpoint with `bck_test_` keys unless production access is
-  explicitly approved and proven.
+- Use the production endpoint with `bck_live_` keys only once production
+  access is explicitly approved and proven. The hosted staging endpoint for
+  `bck_test_` keys was retired.
 - Report setup friction as product evidence instead of broadening key scopes or
   changing release posture.
 
@@ -118,7 +120,8 @@ Expected scope behavior:
 - A read-only key can call read tools.
 - A read-only key receives structured `403 insufficient_scope` responses for
   `brand_check` and `brand_feedback`.
-- Staging keys use the `bck_test_` prefix.
+- Staging keys use the `bck_test_` prefix. With hosted staging retired, they
+  work only on a self-run server with `BRANDCODE_MCP_ENV=staging`.
 - Production keys use the `bck_live_` prefix and require explicit production
   approval, production route readiness, production env readiness, and fresh
   production smoke proof.
@@ -156,10 +159,11 @@ For handoff proof, asset checks should record:
 Brandcode Studio Ops should run smoke before handoff and preserve only redacted
 summary evidence.
 
-Staging command shape:
+Command shape (production, once approved; the hosted staging endpoint was
+retired):
 
 ```bash
-BRANDCODE_MCP_SMOKE_URL="https://mcp.staging.brandcode.studio/[slug]" \
+BRANDCODE_MCP_SMOKE_URL="https://mcp.brandcode.studio/[slug]" \
 BRANDCODE_MCP_SMOKE_FULL_KEY="[redacted full/check/feedback key]" \
 BRANDCODE_MCP_SMOKE_READ_KEY="[redacted read-only key]" \
 BRANDCODE_MCP_SMOKE_ASSET_ID="[package-safe asset id]" \
