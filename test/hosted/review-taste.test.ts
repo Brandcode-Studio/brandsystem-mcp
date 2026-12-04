@@ -662,6 +662,11 @@ describe("review_taste items altered for display", () => {
     ["a bidi override", "Keep the pill \u202Epadding\u202C generous."],
     ["a zero-width no-break space", "Keep the pill pad\uFEFFding generous."],
     ["a control character", "Keep the pill padding\u0007 generous."],
+    ["a variation selector", "Keep the pill padding generous \u2764\uFE0F."],
+    ["a supplementary variation selector", "Keep the pill pad\u{E0100}\u{E0141}ding generous."],
+    ["a combining grapheme joiner", "Keep the pill pad\u034Fding generous."],
+    ["a Hangul filler", "Keep the pill padding\u3164generous."],
+    ["a tag character", "Keep the pill padding generous.\u{E0041}\u{E0042}"],
   ] as const) {
     it(`blocks approve when cleaning removed ${name}, and says to decide it in Studio`, async () => {
       const { json, item } = await listOne(text);
@@ -680,6 +685,28 @@ describe("review_taste items altered for display", () => {
       expect(steps).toContain("Defer and reject still work here");
     });
   }
+
+  it("removes variation selectors and other invisible marks from the shown text", async () => {
+    const { item } = await listOne(
+      "Keep \u3164the pill pad\u034Fding\u{E0100}\u{E01EF} generous \u2764\uFE0F.",
+    );
+    expect(item).toMatchObject({
+      text: '"Keep the pill padding generous \u2764."',
+      text_altered: true,
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+    expect(String(item.text)).not.toMatch(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/u);
+  });
+
+  it("leaves approve open on visible emoji and accented letters", async () => {
+    const { item } = await listOne("Keep the pill padding generous \u{1F389}, as on the caf\u00E9 posts.");
+    expect(item).toMatchObject({
+      text: '"Keep the pill padding generous \u{1F389}, as on the caf\u00E9 posts."',
+      text_altered: false,
+      can: { approve: true, defer: true, reject: true },
+      blocked: {},
+    });
+  });
 
   it("leaves approve open when only whitespace was collapsed", async () => {
     const { json, item } = await listOne(

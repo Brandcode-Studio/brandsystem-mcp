@@ -81,10 +81,13 @@ export const TEXT_TOO_LONG_FOR_REVIEW = "text_too_long_for_review";
 /**
  * Why approve is blocked on an item whose listed text differs from its
  * stored text in more than whitespace: a link was redacted, or control or
- * invisible formatting characters were removed for display. The approval
+ * invisible characters (format characters, variation selectors, and other
+ * default-ignorable code points) were removed for display. The approval
  * would bind the stored text, which the person has not seen in that form, so
- * the item is decided in Brandcode Studio. A Brandcode Studio refusal of an
- * approve with this code gets the same next step.
+ * the item is decided in Brandcode Studio. An item Brandcode Studio lists
+ * with approve blocked for this reason is marked the same way, and a
+ * Brandcode Studio refusal of an approve with this code gets the same next
+ * step.
  */
 export const TEXT_ALTERED_FOR_DISPLAY = "text_altered_for_display";
 
@@ -342,14 +345,37 @@ function invalidArguments(context: HostedBrandContext, input: Params, problem: s
 // ── list ─────────────────────────────────────────────────────────────────────
 
 /**
+ * Code points a reader cannot see: format characters (zero-width, bidi,
+ * tags) and the other default-ignorable code points, among them the
+ * variation selectors (U+FE00-U+FE0F, U+E0100-U+E01EF), the combining
+ * grapheme joiner and the Hangul fillers. The variation selector ranges are
+ * named as well as covered by the property.
+ */
+const INVISIBLE_CODE_POINT =
+  /[\p{Cf}\p{Default_Ignorable_Code_Point}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/u;
+const INVISIBLE_CODE_POINTS = new RegExp(INVISIBLE_CODE_POINT.source, "gu");
+
+/**
+ * Invisible code points that are not format characters, which
+ * cleanTasteText leaves in place, removed. Format characters are left for
+ * cleanTasteText, which turns them into spaces as it always has.
+ */
+function withoutInvisibleMarks(value: unknown): unknown {
+  return typeof value === "string"
+    ? value.replace(INVISIBLE_CODE_POINTS, (ch) => (/\p{Cf}/u.test(ch) ? ch : ""))
+    : value;
+}
+
+/**
  * Whether cleaning changed the text in more than its whitespace: a link
- * redacted, or control or format characters (zero-width, bidi) removed.
- * U+FEFF is a format character that \s also counts as whitespace, so format
- * characters are looked for directly.
+ * redacted, or control or invisible characters (zero-width, bidi, variation
+ * selectors and other default-ignorable code points) removed. U+FEFF is a
+ * format character that \s also counts as whitespace, so invisible code
+ * points are looked for directly.
  */
 function alteredForDisplay(value: unknown, cleaned: string | null): boolean {
   if (typeof value !== "string") return false;
-  if (/\p{Cf}/u.test(value)) return true;
+  if (INVISIBLE_CODE_POINT.test(value)) return true;
   return (cleaned ?? "") !== value.replace(/\s+/g, " ").trim();
 }
 
@@ -359,9 +385,10 @@ function alteredForDisplay(value: unknown, cleaned: string | null): boolean {
  * display changed more than whitespace.
  */
 function reviewText(value: unknown): { text: string | null; cut: boolean; altered: boolean } {
-  const whole = cleanTasteText(value, Number.MAX_SAFE_INTEGER);
+  const visible = withoutInvisibleMarks(value);
+  const whole = cleanTasteText(visible, Number.MAX_SAFE_INTEGER);
   return {
-    text: fenceTasteText(value, REVIEW_TEXT_MAX.text),
+    text: fenceTasteText(visible, REVIEW_TEXT_MAX.text),
     cut: whole !== null && whole.length > REVIEW_TEXT_MAX.text,
     altered: alteredForDisplay(value, whole),
   };
