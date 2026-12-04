@@ -30,13 +30,13 @@ create sensitive production credentials without a valid proof path.
 | Pushed code freshness | Pass. `main` was pushed to `3961be4`. |
 | GitHub CI | Pass. Run `25710999132` passed on Node 20, 22, and 24. |
 | Production endpoint DNS | Blocked. `dig +short mcp.brandcode.studio` returned no records, and `curl https://mcp.brandcode.studio/brandcode` failed with `Could not resolve host: mcp.brandcode.studio`. |
-| Vercel alias/domain visibility | Partial repair. `vercel domains add mcp.brandcode.studio` succeeded and `vercel alias ls` now shows `brandsystem-az14haxle-column-five.vercel.app -> mcp.brandcode.studio`; Vercel still reports the domain is not configured until external DNS adds `A mcp.brandcode.studio 76.76.21.21` or nameservers are moved. |
+| Vercel alias/domain visibility | Partial repair. `vercel domains add mcp.brandcode.studio` succeeded and `vercel alias ls` now shows `<deployment-host> -> mcp.brandcode.studio`; Vercel still reports the domain is not configured until external DNS adds `A mcp.brandcode.studio 76.76.21.21` or nameservers are moved. |
 | Production env listing | Partial repair. `vercel env ls production` now lists `BRANDCODE_MCP_ENV`, `MCP_LOG_LEVEL`, `NODE_ENV`, and `UCS_API_BASE_URL`. |
 | Production MCP mode | Pass. `BRANDCODE_MCP_ENV=production` is listed for Production. A fresh Production deployment will still be required after the remaining env baseline is complete. |
 | Production key store | Blocked. Production `BRANDCODE_MCP_TEST_KEYS` / live-key seed env is not listed. |
 | Production service token | Blocked. `BRANDCODE_MCP_SERVICE_TOKEN` is not listed for Production. |
 | Production durable rate limit | Blocked. No Production `BRANDCODE_MCP_RATE_LIMIT_REDIS_REST_*`, `UPSTASH_REDIS_REST_*`, or `KV_REST_API_*` variables were listed. Preview lists `KV_REST_API_URL` and `KV_REST_API_TOKEN`, but the CLI could not safely read their values back for Production copying. |
-| Direct production deployment check | Blocked. `https://brandsystem-az14haxle-column-five.vercel.app/brandcode` reaches the hosted app but returns a misconfigured service-token response, so it is not yet the app-level bearer gate. |
+| Direct production deployment check | Blocked. `<deployment-url>/brandcode` reaches the hosted app but returns a misconfigured service-token response, so it is not yet the app-level bearer gate. |
 
 ## Required Repair Before Live-Key Proof
 

@@ -65,8 +65,8 @@ Executed at `2026-05-11T21:45:13Z`:
   `BRANDCODE_MCP_TEST_KEYS` through the Vercel API for all Preview branches.
 - Kept generated keys in local `0600` temp files only.
 - Did not print, commit, or write bearer-key values to docs.
-- Deployed fresh Preview `dpl_E45BFFLXS2H2BJWz9TvBuZv8Cgtb` at
-  `https://brandsystem-umyitawby-column-five.vercel.app`.
+- Deployed fresh Preview `<deployment-id>` at
+  `<deployment-url>`.
 - Re-aliased `https://mcp.staging.brandcode.studio` to that deployment.
 
 ## Smoke Proof

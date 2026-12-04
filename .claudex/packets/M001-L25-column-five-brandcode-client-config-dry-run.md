@@ -55,9 +55,9 @@ Implement narrowly:
 - Done: fresh staging-only full/read test keys were generated and installed in
   Vercel Preview `BRANDCODE_MCP_TEST_KEYS` for all Preview branches without
   printing or committing key values.
-- Done: fresh Preview deployment `dpl_E45BFFLXS2H2BJWz9TvBuZv8Cgtb` was
+- Done: fresh Preview deployment `<deployment-id>` was
   created and `https://mcp.staging.brandcode.studio` was re-aliased to
-  `https://brandsystem-umyitawby-column-five.vercel.app`.
+  `<deployment-url>`.
 - Done: `npm run smoke:hosted-mcp -- --json` passed against
   `https://mcp.staging.brandcode.studio/brandcode` with the package-safe
   asset id `brandcode:logo:c5-logomark-red.svg`.
@@ -85,8 +85,8 @@ Executed:
 - Generated fresh `bck_test_` full/read keys for the `brandcode` staging slug.
 - Installed the generated key bundle into Vercel Preview
   `BRANDCODE_MCP_TEST_KEYS` for all Preview branches.
-- Deployed fresh Preview `dpl_E45BFFLXS2H2BJWz9TvBuZv8Cgtb` at
-  `https://brandsystem-umyitawby-column-five.vercel.app`.
+- Deployed fresh Preview `<deployment-id>` at
+  `<deployment-url>`.
 - Re-aliased `https://mcp.staging.brandcode.studio` to that deployment.
 - Ran hosted smoke against
   `https://mcp.staging.brandcode.studio/brandcode` with asset id

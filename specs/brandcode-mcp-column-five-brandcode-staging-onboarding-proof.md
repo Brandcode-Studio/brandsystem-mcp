@@ -56,8 +56,8 @@ and removed locally after proof.
 | Checked at | `2026-05-12T02:25:44.680Z` |
 | Endpoint | `https://mcp.staging.brandcode.studio/brandcode` |
 | Staging route reachability | Reachable; unauthenticated request returned `401 missing_bearer` for slug `brandcode` |
-| Vercel deployment inspected | `dpl_4aQ9vVdsXC6SD5u7TMqXZKs4eCQC` |
-| Alias target inspected | `https://brandsystem-pwnz9m3oy-column-five.vercel.app` |
+| Vercel deployment inspected | `<deployment-id>` |
+| Alias target inspected | `<deployment-url>` |
 | Deployment target/status | Preview, Ready |
 | Latest pushed CI checked | GitHub Actions run `25705113500`, success on `201ee36d8c140e811950eb4e7d9d69a64a5a08db` |
 | Key posture | Fresh staging-only `bck_test_` full/read keys generated, installed in Vercel Preview, used for proof, and removed locally |

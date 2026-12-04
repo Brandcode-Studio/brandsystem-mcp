@@ -233,7 +233,7 @@ staging route. It is not an evergreen claim and not production approval.
 | Brand slug | `brandcode` |
 | Endpoint | `https://mcp.staging.brandcode.studio/brandcode` |
 | Checked at | `2026-05-12T02:25:44.680Z` |
-| Deployment | Ready Preview `dpl_4aQ9vVdsXC6SD5u7TMqXZKs4eCQC` / `https://brandsystem-pwnz9m3oy-column-five.vercel.app` |
+| Deployment | Ready Preview `<deployment-id>` / `<deployment-url>` |
 | Key posture | Fresh staging-only `bck_test_` full/read keys generated, installed as sensitive Preview env, used for proof, and removed locally |
 | Smoke result | `ok: true`, `status: "pass"`, `fail: 0`, `blocked: 0`, `skipped: 0` |
 | Tool order | Locked 8-tool order passed |

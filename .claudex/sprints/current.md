@@ -40,7 +40,7 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
 - M001-L11 verified UCS `origin/main` contains `37585f98 Add Brandcode package asset delivery ref`, and hosted smoke passed against `https://mcp.staging.brandcode.studio/brandcode` with `BRANDCODE_MCP_SMOKE_ASSET_ID=brandcode:logo:c5-logomark-red.svg`.
 - L11 hosted proof result: `get_brand_asset` returned `custody.safe_for_mcp: true`, `custody.blocked_private_provider_url: false`, `delivery_posture: "package_safe"`, `delivery_ref_kind: "package_path"`, and no raw private/provider URL exposure.
 - M001-L12 first exposed a proof-infra gap: Vercel CLI non-interactive `env add/update` could not replace the empty sensitive Preview test-key value, and `vercel env pull --environment=preview --yes` redacts sensitive values locally.
-- M001-L12 then resolved the proof-input blocker through the interactive Vercel env flow: `BRANDCODE_MCP_TEST_KEYS` is populated for Preview/all branches, staging was redeployed, and `mcp.staging.brandcode.studio` now aliases `https://brandsystem-eipxqt3go-column-five.vercel.app`.
+- M001-L12 then resolved the proof-input blocker through the interactive Vercel env flow: `BRANDCODE_MCP_TEST_KEYS` is populated for Preview/all branches, staging was redeployed, and `mcp.staging.brandcode.studio` now aliases `<deployment-url>`.
 - M001-L12 hosted smoke passed with full/read key postures and package-safe asset id `brandcode:logo:c5-logomark-red.svg`.
 - M001-L12 MCP Inspector proof passed: `tools/list` returned the locked 8-tool order, `get_brand_asset` returned package-safe delivery without raw private/provider URLs, and read-only `brand_check` returned structured `insufficient_scope`.
 - M001-L12 Claude Code proof passed through a temporary HTTP MCP config: Claude called `brand_status` and `get_brand_asset`, reported 8 implemented tools, package-safe asset posture, and no raw private/provider URL exposure.
@@ -107,7 +107,7 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
   configured durable shared store is unavailable.
 - M001-L20 hosted durable-store proof passed after Jason provisioned
   Vercel/Upstash KV/Redis Preview env. Staging now aliases
-  `https://brandsystem-kqrdhx4pe-column-five.vercel.app`, and `brand_status`
+  `<deployment-url>`, and `brand_status`
   through the MCP Streamable HTTP client reports
   `rate_limits.status: "active_durable_shared"` with
   `enforcement: "durable_shared_redis_fixed_window"`.
@@ -176,9 +176,9 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
   Jason-approved staging-only generate-and-run keys.
 - L25 generated fresh staging-only `bck_test_` full/read keys, installed them in
   Vercel Preview `BRANDCODE_MCP_TEST_KEYS` for all Preview branches, deployed
-  fresh Preview `dpl_E45BFFLXS2H2BJWz9TvBuZv8Cgtb`, and re-aliased
+  fresh Preview `<deployment-id>`, and re-aliased
   `https://mcp.staging.brandcode.studio` to
-  `https://brandsystem-umyitawby-column-five.vercel.app`.
+  `<deployment-url>`.
 - L25 hosted smoke passed against
   `https://mcp.staging.brandcode.studio/brandcode` with
   `brandcode:logo:c5-logomark-red.svg`: `ok: true`, `status: "pass"`,
@@ -257,8 +257,8 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
 - M001-L30 hosted smoke passed against
   `https://mcp.staging.brandcode.studio/brandcode` at
   `2026-05-12T02:25:44.680Z` on Ready Preview deployment
-  `dpl_4aQ9vVdsXC6SD5u7TMqXZKs4eCQC` /
-  `https://brandsystem-pwnz9m3oy-column-five.vercel.app`: `ok: true`,
+  `<deployment-id>` /
+  `<deployment-url>`: `ok: true`,
   `status: "pass"`, `fail: 0`, `blocked: 0`, `skipped: 0`, locked 8-tool
   order, `brand_status.rate_limits.status: "active_durable_shared"`,
   package-safe asset custody, `brand_feedback` append recorded, and read-only

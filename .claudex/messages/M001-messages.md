@@ -95,7 +95,7 @@ The hosted MCP service-token env name was normalized to `BRANDCODE_MCP_SERVICE_T
 Staging proof:
 
 - Alias: `https://mcp.staging.brandcode.studio/brandcode`
-- Deployment: `https://brandsystem-oj1iwfm13-column-five.vercel.app`
+- Deployment: `<deployment-url>`
 - Command: `npm run smoke:hosted-mcp -- --json`
 
 Passed:
@@ -256,7 +256,7 @@ proof against a stable Brandcode asset id.
 Proof target:
 
 - Endpoint: `https://mcp.staging.brandcode.studio/brandcode`
-- Deployment: `https://brandsystem-qhfz5p7o6-column-five.vercel.app`
+- Deployment: `<deployment-url>`
 - Asset id: `brandcode:logo:c5-logomark-red.svg`
 
 Result:
@@ -507,7 +507,7 @@ Credential/proof-input repair:
 Deployment/proof target:
 
 - Latest staging deployment:
-  `https://brandsystem-eipxqt3go-column-five.vercel.app`
+  `<deployment-url>`
 - Alias: `https://mcp.staging.brandcode.studio`
 - Endpoint: `https://mcp.staging.brandcode.studio/brandcode`
 - Package-safe asset id: `brandcode:logo:c5-logomark-red.svg`
@@ -945,7 +945,7 @@ Proof actions:
 - Restored `BRANDCODE_MCP_TEST_KEYS` for Vercel Preview/all branches after
   rotating the generated test keys.
 - Deployed fresh Preview:
-  `https://brandsystem-kqrdhx4pe-column-five.vercel.app`.
+  `<deployment-url>`.
 - Re-aliased staging:
   `https://mcp.staging.brandcode.studio`.
 - Called `brand_status` through the MCP Streamable HTTP client against
@@ -1231,8 +1231,8 @@ Executed:
 - Installed the generated key bundle into Vercel Preview
   `BRANDCODE_MCP_TEST_KEYS` for all Preview branches without printing or
   committing key values.
-- Deployed fresh Preview `dpl_E45BFFLXS2H2BJWz9TvBuZv8Cgtb` at
-  `https://brandsystem-umyitawby-column-five.vercel.app`.
+- Deployed fresh Preview `<deployment-id>` at
+  `<deployment-url>`.
 - Re-aliased `https://mcp.staging.brandcode.studio` to that deployment.
 
 Proof:
@@ -1575,8 +1575,8 @@ Redacted evidence:
 - Unauthenticated route check returned `401 missing_bearer` with slug
   `brandcode`, proving the route is reachable and bearer-gated.
 - Vercel inspect found Ready Preview deployment
-  `dpl_E45BFFLXS2H2BJWz9TvBuZv8Cgtb` at
-  `https://brandsystem-umyitawby-column-five.vercel.app`.
+  `<deployment-id>` at
+  `<deployment-url>`.
 - Latest pushed CI run `25705113500` remains green on
   `201ee36d8c140e811950eb4e7d9d69a64a5a08db`.
 - Local `.env.local` contains only `VERCEL_OIDC_TOKEN`; no staging full/read
@@ -1621,14 +1621,14 @@ Actions:
 - Installed the key bundle as sensitive all-Preview
   `BRANDCODE_MCP_TEST_KEYS` through the Vercel API with `gitBranch: null`.
 - Deployed fresh Preview
-  `https://brandsystem-pwnz9m3oy-column-five.vercel.app`.
+  `<deployment-url>`.
 - Re-aliased `https://mcp.staging.brandcode.studio` to that deployment.
 - Used the temp keys for proof and removed them locally afterward.
 
 Fresh proof:
 
 - Vercel inspect found Ready Preview deployment
-  `dpl_4aQ9vVdsXC6SD5u7TMqXZKs4eCQC`.
+  `<deployment-id>`.
 - Hosted smoke against
   `https://mcp.staging.brandcode.studio/brandcode` passed at
   `2026-05-12T02:25:44.680Z`: `ok: true`, `status: "pass"`,
@@ -1847,7 +1847,7 @@ Repaired:
 
 - Added `mcp.brandcode.studio` to the linked `brandsystem-mcp` Vercel project.
 - `vercel alias ls` now shows
-  `brandsystem-az14haxle-column-five.vercel.app -> mcp.brandcode.studio`.
+  `<deployment-host> -> mcp.brandcode.studio`.
 - Added Production `BRANDCODE_MCP_ENV=production`.
 
 Still blocked:

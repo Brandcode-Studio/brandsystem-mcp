@@ -51,7 +51,7 @@ Hosted proof:
 - Rotated `BRANDCODE_MCP_TEST_KEYS` after an unsafe terminal echo and restored
   it through the Vercel API for all Preview branches (`gitBranch: null`).
 - Deployed fresh Preview:
-  `https://brandsystem-kqrdhx4pe-column-five.vercel.app`.
+  `<deployment-url>`.
 - Re-aliased staging:
   `https://mcp.staging.brandcode.studio`.
 - `brand_status` through the MCP Streamable HTTP client reported
@@ -91,9 +91,9 @@ Hosted proof verification:
 - `vercel env ls preview` showed `BRANDCODE_MCP_TEST_KEYS`,
   `KV_REST_API_URL`, and `KV_REST_API_TOKEN` configured for Preview.
 - `vercel deploy --yes` produced deployment
-  `dpl_JBkvaUum93YAzP52jAUmkw7kgu2C`, ready at
-  `https://brandsystem-kqrdhx4pe-column-five.vercel.app`.
-- `vercel alias set https://brandsystem-kqrdhx4pe-column-five.vercel.app
+  `<deployment-id>`, ready at
+  `<deployment-url>`.
+- `vercel alias set <deployment-url>
   mcp.staging.brandcode.studio` succeeded.
 - Streamable HTTP MCP `brand_status` proof passed with
   `rate_limits.status: "active_durable_shared"`.

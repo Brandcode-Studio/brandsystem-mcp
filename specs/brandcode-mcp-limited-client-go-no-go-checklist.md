@@ -174,7 +174,7 @@ an evergreen claim.
 | Gate | Fresh read |
 | --- | --- |
 | Client and brand approval | Pass for internal Column Five Brandcode staging rehearsal based on the existing approved-brand proof posture. |
-| Endpoint | Pass. `https://mcp.staging.brandcode.studio/brandcode` is reachable and points to Ready Preview deployment `dpl_4aQ9vVdsXC6SD5u7TMqXZKs4eCQC` / `https://brandsystem-pwnz9m3oy-column-five.vercel.app`. |
+| Endpoint | Pass. `https://mcp.staging.brandcode.studio/brandcode` is reachable and points to Ready Preview deployment `<deployment-id>` / `<deployment-url>`. |
 | Key posture | Pass. Fresh staging-only `bck_test_` full/read keys were generated into `0600` temp files, installed as sensitive Vercel Preview env, used for proof, and removed locally. |
 | Service token | Pass. Authenticated `brand_history` returned scoped hosted MCP history shape and `brand_feedback` append returned `append_status: "recorded"`. |
 | Durable rate limit | Pass. Authenticated `brand_status` returned `rate_limits.status: "active_durable_shared"` and `enforcement: "durable_shared_redis_fixed_window"`. |

@@ -32,7 +32,7 @@ M001-L32 partially repaired the route/env baseline:
 
 - Added `mcp.brandcode.studio` to the linked `brandsystem-mcp` Vercel project.
 - `vercel alias ls` now shows
-  `brandsystem-az14haxle-column-five.vercel.app -> mcp.brandcode.studio`.
+  `<deployment-host> -> mcp.brandcode.studio`.
 - Added `BRANDCODE_MCP_ENV=production` to Production env.
 - Confirmed no `bck_live_` keys were generated and production smoke was not
   run.
