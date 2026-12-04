@@ -103,6 +103,11 @@ captures. Studio checks both on every `review_taste` call. Keep these rules:
   `text_too_long_for_review`. It is approved in Brandcode Studio, or rejected
   and captured again in shorter wording. `capture_taste` says so when an
   `attribute_reason` is longer than 1000 characters.
+- An item whose listed text differs from its stored text in more than
+  whitespace (a link redacted, or control or invisible characters removed)
+  comes back with `text_altered: true` and approve blocked as
+  `text_altered_for_display`. Truncated and altered items are both decided
+  in Brandcode Studio; either can still be deferred or rejected from the MCP.
 - Smoke proof lists only. Never decide a live item from a smoke run.
 
 Do not issue a broader key just to avoid a client setup question. Treat scope
