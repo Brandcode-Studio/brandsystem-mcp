@@ -716,9 +716,47 @@ describe("review_taste items altered for display", () => {
     });
   });
 
+  it("marks an item Studio blocks as text_altered_for_display, even when its own cleaning changed nothing", async () => {
+    const { json, item } = await listOne("Keep the pill padding generous.", {
+      can: { approve: false, defer: true, reject: true },
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+    expect(item).toMatchObject({
+      text: '"Keep the pill padding generous."',
+      truncated: false,
+      text_altered: true,
+      can: { approve: false, defer: true, reject: true },
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+    const steps = nextSteps(json);
+    expect(steps).toContain("text_altered true");
+    expect(steps).toContain(TEXT_ALTERED_FOR_DISPLAY);
+    expect(steps).toContain("decide it in Brandcode Studio at review_url");
+    expect(steps).toContain("Defer and reject still work here");
+  });
+
+  it("closes approve on a Studio text_altered_for_display block even if Studio's can says otherwise", async () => {
+    const { item } = await listOne("Keep the pill padding generous.", {
+      can: { approve: true, defer: true, reject: true },
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+    expect(item).toMatchObject({
+      text_altered: true,
+      can: { approve: false, defer: true, reject: true },
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+  });
+
   it("does not mark a quarantined capture, which is listed without text", async () => {
     const { item } = await listOne(INJECTION, { quarantined: true });
     expect(item).toMatchObject({ quarantined: true, text: null, text_altered: false });
+
+    const blocked = await listOne(INJECTION, {
+      quarantined: true,
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+    expect(blocked.item).toMatchObject({ quarantined: true, text: null, text_altered: false });
+    expect(nextSteps(blocked.json)).not.toContain("text_altered true");
   });
 
   it("hands Studio's 422 text_altered_for_display back with a next step to Studio", async () => {

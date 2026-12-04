@@ -383,9 +383,13 @@ function shapeItem(raw: unknown) {
     : reviewText(item.text);
   // The person cannot approve text they could not read in full here, or
   // text they read only as cleaned for display: the approval binds the
-  // stored text.
+  // stored text. When Brandcode Studio blocks approve as
+  // text_altered_for_display, the item is marked altered even if this
+  // tool's own cleaning changed nothing, so the list carries the
+  // decide-in-Studio next step.
   const truncated = item.truncated === true || shown.cut;
-  const altered = shown.altered;
+  const altered =
+    !quarantined && (shown.altered || blocked?.approve === TEXT_ALTERED_FOR_DISPLAY);
 
   const blockedShaped: Record<string, string> = {};
   for (const decision of DECISIONS) {
