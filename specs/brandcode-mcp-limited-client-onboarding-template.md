@@ -34,7 +34,7 @@ and rotation path only.
 | MCP client(s) | `[Claude Code / MCP Inspector / Cursor / other]` |
 | Operator owner | `[name / email]` |
 | Support intake | `[email / channel / issue tracker]` |
-| Abuse/key owner | `Jason Lankow / Brandcode Studio Ops <jlankow@columnfive.com>` |
+| Abuse/key owner | `Brandcode Studio Ops` |
 | Deletion/export intake | `Manual pre-release ops review through Brandcode Studio Ops` |
 | Public package/listing posture | `Deferred; no public package, directory, or listing work` |
 
@@ -153,7 +153,7 @@ Route these to Brandcode Studio Ops:
 - leaked key, suspicious traffic, or service stability issue.
 
 Deletion/export remains manual pre-release ops review. Do not promise
-self-serve deletion/export or public support SLA until Jason/legal/ops approve
+self-serve deletion/export or public support SLA until maintainer/legal/ops approve
 the public launch language.
 
 ## Option 4 Guardrails

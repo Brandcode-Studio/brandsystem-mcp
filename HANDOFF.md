@@ -180,7 +180,7 @@ M001-L28 completed the deletion/export launch decision brief:
   `specs/brandcode-mcp-deletion-export-launch-decision-brief.md`
 - The brief separates current manual pre-release deletion/export review from
   any future public launch promise.
-- It frames the required Jason/legal/ops decisions for requester
+- It frames the required maintainer/legal/ops decisions for requester
   authorization, authorization verification, deletion/export scope, excluded
   systems, export package format, response windows, escalation path, and
   legal/subprocessor language.
@@ -192,11 +192,11 @@ M001-L28 completed the deletion/export launch decision brief:
   behavior.
 - Jason then approved the pre-release deletion/export operating posture and
   accepted the public-operating recommendations: brand owner/admin, recorded
-  legal/contract contact, or Jason as authorized requester; brand admin role,
+  legal/contract contact, or Brandcode Studio Ops as authorized requester; brand admin role,
   approved contact, or written admin/contract-owner approval as external proof;
   hosted MCP service data as scope; curated support-packet export; security,
   abuse, audit, legal, backup, and out-of-custody exclusions; no public SLA;
-  and Jason Lankow as escalation owner.
+  and Brandcode Studio Ops as escalation owner.
 - Draft legal/subprocessor language exists in the brief as useful review input,
   but it is not approved public launch copy.
 - No code changed. Verification was docs-only with `git diff --check` and
@@ -256,7 +256,7 @@ M001-L14 completed the hosted terms and rate-limit gate:
   `status: "not_reported_by_staging"` and reported `release_gate: "blocked"`.
   After L19 and the named-owner decision, hosted-route status reports
   `active_pre_release_in_process` with blocker owner
-  `Jason Lankow / Brandcode Studio Ops <jlankow@columnfive.com>`.
+  `Brandcode Studio Ops`.
 - `SECURITY.md` now names the hosted-service release gate, feedback/history
   retention gap, custody limits, and rate-limit/abuse owner requirement.
 - README and `llms.txt` now qualify hosted Use MCP access as authorized and
@@ -350,8 +350,8 @@ M001-L19 completed hosted rate-limit and abuse posture hardening:
 - No release, npm publish, public MCP directory submission, public listing
   change, hosted tool addition, selected-kit default behavior, UCS change, or
   custody relaxation happened.
-- Jason named the pre-release abuse response owner as Jason Lankow /
-  Brandcode Studio Ops `<jlankow@columnfive.com>`, with authority to revoke,
+- The maintainer named Brandcode Studio Ops as the pre-release abuse response
+  owner, with authority to revoke,
   rotate, suspend, or throttle hosted Brandcode MCP API keys for abuse, leaked
   keys, excessive traffic, security risk, or service-stability risk.
 - Jason chose durable shared hosted rate limiting as the next lane before broad
@@ -407,9 +407,9 @@ M001-L21 completed hosted retention/export/deletion policy hardening:
   source/package separation from hosted service access.
 - The policy states that hosted MCP does not expose public self-serve deletion
   or export tools for hosted feedback/history.
-- During pre-release, deletion/export requests route to Jason Lankow /
-  Brandcode Studio Ops for manual review through Brandcode/UCS operations.
-- Public launch remains blocked until Jason/legal/ops approve deletion/export
+- During pre-release, deletion/export requests route to Brandcode Studio Ops
+  for manual review through Brandcode/UCS operations.
+- Public launch remains blocked until maintainer/legal/ops approve deletion/export
   requester authorization, scope, export format, response windows, support
   escalation, and any required legal/subprocessor language.
 - Updated `SECURITY.md`, `README.md`, `llms.txt`, the hosted terms gate, and
@@ -532,7 +532,7 @@ M001-L27 completed the limited-client support intake ledger:
   id/label, owner, escalation owner, status, evidence link, redaction check,
   next action, and resolution.
 - The status vocabulary includes `blocked_decision`, `blocked_custody`, and
-  `blocked_secret` so support can stop truthfully when a Jason/legal/ops
+  `blocked_secret` so support can stop truthfully when a maintainer/legal/ops
   decision, custody repair, or secret containment path is required.
 - Deletion/export remains manual pre-release operations review through
   Brandcode Studio Ops. No self-serve deletion/export operation, public
@@ -739,7 +739,7 @@ operations, or relax custody.
   Final legal/subprocessor launch language, future public package/source
   approval, and explicit release approval remain launch blockers.
 - Rate limits have command-backed hosted durable shared Redis REST proof on the staging MCP route; local/test traffic can still use the in-process fallback when no shared store env exists.
-- Pre-release abuse response owner is Jason Lankow / Brandcode Studio Ops `<jlankow@columnfive.com>`, with authority to revoke, rotate, suspend, or throttle hosted Brandcode MCP API keys for abuse, leaked keys, excessive traffic, security risk, or service-stability risk.
+- Pre-release abuse response owner is Brandcode Studio Ops, with authority to revoke, rotate, suspend, or throttle hosted Brandcode MCP API keys for abuse, leaked keys, excessive traffic, security risk, or service-stability risk.
 - Directory metadata for Brandcode Use is deferred until hosted terms/rate-limit posture is settled.
 - CI hardening is resolved by M001-L18.
 - Hosted rate-limit/abuse posture is no longer vague: `brand_status` reports

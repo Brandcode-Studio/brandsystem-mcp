@@ -21,7 +21,7 @@ mode: repo-grounded
 - The hosted MCP's locked tool-order list exists as two independently-hardcoded arrays (`src/hosted/registrations.ts`'s `HOSTED_TOOL_ORDER`, `scripts/hosted-mcp-smoke.mjs`'s `LOCKED_TOOL_ORDER`) — found independently by two different ideation frames using unrelated reasoning paths.
 - `brand_feedback` (local MCP) registers **three** separate tools from one file (`brand_feedback`, `brand_feedback_review`, `brand_feedback_triage`). The hosted "eight-tool lock" is enforced only as a count of registered tool *names* — nothing would stop a future hosted tool from shipping as a sub-mode inside an existing file, passing "still 9 names" while quietly growing capability, exactly the pattern already present locally.
 - HANDOFF.md is now 780 lines of hand-narrated prose; `.claudex/packets/` (30 files) and `.claudex/prompts/` (28 files) already hold the same information in structured, per-lane form — the prose narrative and the structured data are two sources of truth kept in sync by hand.
-- Per HANDOFF.md, the sole abuse-response/on-call authority for the hosted service is one named person (Jason), with no documented backup, even though M003A already plans to eventually name one.
+- Per HANDOFF.md, the sole abuse-response/on-call authority for the hosted service is one named person, with no documented backup, even though M003A already plans to eventually name one.
 
 ## Topic Axes
 - A1 — Hosted MCP: agent-completable observability & operational readiness (explicitly NOT the DNS/env HITL blocker)
@@ -85,7 +85,7 @@ mode: repo-grounded
 ### 6. Name a backup operator/escalation path before an incident forces the question
 **Description:** Per HANDOFF.md, the sole abuse-response and on-call authority for the entire hosted service — with power to revoke, rotate, suspend, or throttle any key — is one named person. M003A already plans a "Backup Ops Owner And Escalation Brief" lane, but that's scheduled for later, after production trust work. Write the short "if the primary operator is unreachable" decision tree now: who (if anyone) can revoke a leaked key, throttle abusive traffic, or say "cut off this client's access" in an emergency, even informally, before it's needed.
 **Axis:** A5
-**Basis:** `direct:` HANDOFF.md: "Pre-release abuse response owner is Jason Lankow / Brandcode Studio Ops... with authority to revoke, rotate, suspend, or throttle hosted Brandcode MCP API keys for abuse, leaked keys, excessive traffic, security risk, or service-stability risk" — no alternate or backup named anywhere.
+**Basis:** `direct:` HANDOFF.md: "Pre-release abuse response owner is Brandcode Studio Ops... with authority to revoke, rotate, suspend, or throttle hosted Brandcode MCP API keys for abuse, leaked keys, excessive traffic, security risk, or service-stability risk" — no alternate or backup named anywhere.
 **Rationale:** The cheapest possible risk-reduction move in this entire ideation set (pure documentation, no code, no locked-surface risk) against a real single-point-of-failure that today has a same-day-incident blast radius of "nobody can act."
 **Downsides:** Requires Jason's own judgment call on who (if anyone) to name — an agent can draft the decision tree structure but not decide the answer.
 **Confidence:** 70%

@@ -64,7 +64,7 @@ Implement narrowly:
   posture.
 - Done: a limited-client readiness plan exists and is concrete enough to guide the
   first approved client rollout.
-- Done: the plan names any remaining Jason/legal/ops blockers instead of implying
+- Done: the plan names any remaining maintainer/legal/ops blockers instead of implying
   public release readiness.
 - Done: no public package/source/listing/release action was taken.
 - Done: `git diff --check` passes.

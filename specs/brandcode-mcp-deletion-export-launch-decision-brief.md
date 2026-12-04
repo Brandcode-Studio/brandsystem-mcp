@@ -42,11 +42,10 @@ legal terms.
   private Blob URLs, service tokens, raw custody paths, and raw private
   delivery refs must not be exposed.
 - The MCP does not expose public self-serve deletion or export tools.
-- During pre-release, deletion/export requests route to Jason Lankow /
-  Brandcode Studio Ops `<jlankow@columnfive.com>` for manual review through
-  Brandcode/UCS operations.
+- During pre-release, deletion/export requests route to Brandcode Studio Ops
+  for manual review through Brandcode/UCS operations.
 - Authorized pre-release requesters are brand owners/admins for the brand
-  instance and Jason Lankow as Brandcode Studio Ops.
+  instance and Brandcode Studio Ops.
 - Authority proof is brand instance admin access, or verified email matching
   `columnfivemedia.com` or `columnfive.com` for the internal Column Five
   Brandcode instance.
@@ -59,13 +58,13 @@ legal terms.
 
 | Area | Accepted posture | Remaining launch blocker |
 | --- | --- | --- |
-| Requester authorization | Brand owner/admin for the brand instance; named legal/contract contact if recorded for that client; Jason Lankow as Brandcode Studio Ops. Agency/vendor requesters require explicit recorded authorization. | Legal-approved public wording. |
+| Requester authorization | Brand owner/admin for the brand instance; named legal/contract contact if recorded for that client; Brandcode Studio Ops. Agency/vendor requesters require explicit recorded authorization. | Legal-approved public wording. |
 | Authorization verification | Brand instance admin role; approved client contact on record; or written approval from an admin/contract owner through the support ledger. For internal Column Five Brandcode, verified `columnfivemedia.com` or `columnfive.com` email may be used. Email-domain match alone is not sufficient for external clients. | Legal-approved public wording and evidence-retention wording. |
 | Data scope | Hosted MCP service data: `brand_feedback`, scoped `brand_history` summaries/receipts, limited-client support/intake records, non-secret key metadata, and MCP-visible package/runtime references. Canonical Brandcode Studio records, official Full Brand Runtime packages, billing/legal records, and private provider assets stay on separate Brandcode/UCS/admin paths. | Legal-approved public wording. |
 | Exclusions | Security/abuse logs, rate-limit counters, audit receipts/tombstones, billing/legal records, legal holds, backups until normal expiry, secrets, raw private/provider URLs, private custody paths, and third-party/provider data outside Brandcode custody are excluded from ordinary deletion/export. Deletion may be deletion, redaction, tombstone, or annotation depending on system and audit requirements. | Legal-approved retention, backup, and excluded-record language. |
 | Export package format | Curated support packet: Markdown index plus JSON summaries/receipts, support/intake records, non-secret key metadata, and package-safe refs. No raw nested UCS blobs by default, no secrets, no private/provider URLs, and no public delivery links. | Legal-approved delivery-channel wording. |
 | Response windows | No public SLA or customer-facing completion timeline during pre-release. Manual review only; future public posture may start with acknowledgement language, not completion commitments. | Legal/ops-approved acknowledgement or response language if any. |
-| Escalation path | Jason Lankow / Brandcode Studio Ops for pre-release. Before public launch, name a backup owner and legal/privacy reviewer. | Backup owner and legal/privacy reviewer. |
+| Escalation path | Brandcode Studio Ops for pre-release. Before public launch, name a backup owner and legal/privacy reviewer. | Backup owner and legal/privacy reviewer. |
 | Legal/subprocessor language | Draft language below is accepted as useful review input only. | Final terms, privacy, DPA, and subprocessor language must be approved before public launch copy. |
 
 ## Recommended Operating Shape
@@ -73,8 +72,8 @@ legal terms.
 For v0.1 limited-client operations, use the conservative approved-client
 posture above:
 
-1. Requesters must be a brand owner/admin for the brand instance, or Jason
-   Lankow as Brandcode Studio Ops.
+1. Requesters must be a brand owner/admin for the brand instance, or
+   Brandcode Studio Ops.
 2. Authorization must be verified through brand instance admin status, approved
    client contact on record, written approval from an admin/contract owner
    through the support ledger, or, for the internal Column Five Brandcode
@@ -172,22 +171,22 @@ This brief does not authorize:
 | Field | Recorded value |
 | --- | --- |
 | Decision date | `2026-05-11` |
-| Decision owner | `Jason Lankow / Brandcode Studio Ops` |
-| Approved requester classes | Brand owner/admin for the brand instance; Jason Lankow as Brandcode Studio Ops |
+| Decision owner | `Brandcode Studio Ops` |
+| Approved requester classes | Brand owner/admin for the brand instance; Brandcode Studio Ops |
 | Verification method | Brand instance admin status; for internal Column Five Brandcode, verified email matching `columnfivemedia.com` or `columnfive.com` |
 | Deletion scope | Pre-release hosted MCP service data only: feedback/history, support/intake, non-secret key metadata, and MCP-visible package/runtime references; canonical Brandcode/UCS records handled through separate admin paths |
 | Export scope and format | Curated support packet: Markdown index, JSON summaries/receipts, support/intake records, non-secret key metadata, and package-safe refs |
 | Response window | No public SLA or customer-facing timeline during pre-release |
-| Escalation path | Jason Lankow / Brandcode Studio Ops; legal review required before public launch language |
+| Escalation path | Brandcode Studio Ops; legal review required before public launch language |
 | Legal/subprocessor requirement | Draft language accepted as useful review input; final terms/privacy/DPA/subprocessor language not approved |
 | Launch copy allowed | None yet |
 
 Until legal/subprocessor language is approved, deletion/export launch language
-remains a named Jason/legal/ops decision blocker.
+remains a named maintainer/legal/ops decision blocker.
 
 ## Closeout Rule
 
 Do not claim Brandcode MCP is publicly launched, directory-ready, or
 release-candidate ready from this brief. The current operational path remains
 manual pre-release deletion/export review through Brandcode Studio Ops until
-Jason/legal/ops approve public launch language.
+maintainer/legal/ops approve public launch language.

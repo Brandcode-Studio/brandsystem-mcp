@@ -14,8 +14,7 @@ limiting as the next lane before broad public release.
 
 Pre-release owner:
 
-- Owner: Jason Lankow / Brandcode Studio Ops
-- Contact: `jlankow@columnfive.com`
+- Owner and contact: Brandcode Studio Ops (the maintainer)
 - Authority: revoke, rotate, suspend, or throttle hosted Brandcode MCP API keys
   for abuse, leaked keys, excessive traffic, security risk, or
   service-stability risk.
@@ -163,6 +162,6 @@ If no acceptable shared substrate exists:
 
 - M001-L19 process-local enforcement passed local full test suite and GitHub
   CI.
-- Jason approved pre-release operations owner:
-  Jason Lankow / Brandcode Studio Ops `<jlankow@columnfive.com>`.
+- The maintainer approved the pre-release operations owner:
+  Brandcode Studio Ops.
 - Jason chose durable shared rate limiting as the next lane.

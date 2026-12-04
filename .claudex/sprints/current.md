@@ -51,7 +51,7 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
 - After L19, `brand_status.rate_limits` reports
   `status: "active_pre_release_in_process"` on the hosted HTTP route and still
   reports `release_gate: "blocked"` with blocker owner
-  `Jason Lankow / Brandcode Studio Ops <jlankow@columnfive.com>`.
+  `Brandcode Studio Ops`.
 - The hosted terms/rate-limit gate was still not release-satisfied after L15.
   At that point, final public retention/deletion/export language,
   abuse/rate-limit operations, public "free in v1" copy, and
@@ -90,8 +90,8 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
   passed on pushed tip `74d72f5` across Node 20, Node 22, and Node 24. All
   three jobs passed `npm ci`, `npm run build`, `npm run lint`, `npm test`, and
   `npm audit --audit-level=high`.
-- Jason named the pre-release abuse response owner as Jason Lankow /
-  Brandcode Studio Ops `<jlankow@columnfive.com>`, with authority to revoke,
+- The maintainer named Brandcode Studio Ops as the pre-release abuse response
+  owner, with authority to revoke,
   rotate, suspend, or throttle hosted Brandcode MCP API keys for abuse, leaked
   keys, excessive traffic, security risk, or service-stability risk.
 - Jason chose durable shared hosted rate limiting as the next lane before broad
@@ -129,7 +129,7 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
   SECURITY, README, llms, and hosted terms docs around the same data-policy
   truth: authorized bearer-key pre-release access, client-owned or
   client-controlled brand data, append-only feedback, scoped/redacted history,
-  package-safe custody, and Jason/legal/ops deletion/export blockers.
+  package-safe custody, and maintainer/legal/ops deletion/export blockers.
 - M001-L22 added
   `specs/brandcode-mcp-package-source-posture-decision-brief.md` and framed the
   unresolved `@brandcode/mcp` package/source posture as a named Jason decision
@@ -212,7 +212,7 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
   metadata, directory submission, or public source posture.
 - M001-L28 added
   `specs/brandcode-mcp-deletion-export-launch-decision-brief.md`, framing the
-  remaining public deletion/export launch language as Jason/legal/ops
+  remaining public deletion/export launch language as maintainer/legal/ops
   decisions for requester authorization, verification method, systems and
   exclusions, export package format, response windows, escalation path, and
   required legal/subprocessor language.
@@ -222,8 +222,8 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
   custody changes, production keys, release/publish posture, package metadata,
   directory submission, or public source posture.
 - Jason then approved the L28 pre-release deletion/export operating posture:
-  authorized requesters are brand owners/admins for the brand instance or Jason
-  as Brandcode Studio Ops; authority proof is brand instance admin status or,
+  authorized requesters are brand owners/admins for the brand instance or
+  Brandcode Studio Ops; authority proof is brand instance admin status or,
   for the internal Column Five Brandcode instance, verified
   `columnfivemedia.com` / `columnfive.com` email.
 - Jason accepted the L28 public-operating recommendations: external authority
@@ -331,7 +331,7 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
 | M001-L25 | Done | `.claudex/packets/M001-L25-column-five-brandcode-client-config-dry-run.md` | Prove the Column Five Brandcode staging endpoint through a real MCP client config without exposing keys. |
 | M001-L26 | Done | `.claudex/packets/M001-L26-limited-client-key-ops-runbook.md` | Document limited-client key operations for staging, production gating, rotation, revocation, leak response, and redacted proof capture. |
 | M001-L27 | Done | `.claudex/packets/M001-L27-limited-client-support-intake-ledger.md` | Document limited-client support, incident, deletion/export, and offboarding intake without promising public SLA or self-serve operations. |
-| M001-L28 | Done | `.claudex/packets/M001-L28-deletion-export-launch-decision-brief.md` | Prepare the Jason/legal/ops deletion/export launch decision brief without implying public approval or self-serve operations. |
+| M001-L28 | Done | `.claudex/packets/M001-L28-deletion-export-launch-decision-brief.md` | Prepare the maintainer/legal/ops deletion/export launch decision brief without implying public approval or self-serve operations. |
 | M001-L29 | Done | `.claudex/packets/M001-L29-limited-client-go-no-go-checklist.md` | Consolidate limited-client evidence into a staging/production/public go/no-go checklist without making release claims. |
 | M001-L30 | Done | `.claudex/packets/M001-L30-limited-client-staging-freshness-proof.md` | Applied the go/no-go checklist to the current Column Five Brandcode staging instance and refreshed redacted hosted proof. |
 | M001-L31 | Done | `.claudex/packets/M001-L31-limited-client-handoff-packet.md` | Drafted the approved limited-client handoff packet with setup, claims, support, custody, key posture, and current production-proof blocker. |
@@ -346,8 +346,8 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
 - Rate-limit/abuse posture now has command-backed hosted durable shared Redis
   REST proof on the staging MCP route. `release_gate` remains `blocked`
   because Jason has not approved release.
-- Pre-release abuse response owner is Jason Lankow / Brandcode Studio Ops
-  `<jlankow@columnfive.com>`, with key revoke/rotate/suspend/throttle
+- Pre-release abuse response owner is Brandcode Studio Ops, with key
+  revoke/rotate/suspend/throttle
   authority for abuse, leaked keys, excessive traffic, security risk, or
   service-stability risk.
 - Push/CI proof for the M001 stack is complete: GitHub CI run `25641439073`
@@ -386,7 +386,7 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
   into a redacted limited-client ledger without promising public SLA or
   self-serve operations.
 - M001-L28 turned the remaining deletion/export launch language risk into a
-  compact Jason/legal/ops decision brief. The pre-release operating posture is
+  compact maintainer/legal/ops decision brief. The pre-release operating posture is
   now recorded; the remaining blocker is final legal/subprocessor launch
   language, not missing repo preparation.
 - M001-L29 consolidated limited-client evidence into a go/no-go checklist that
@@ -397,7 +397,7 @@ Turn the implemented Brandcode hosted MCP surface into an A-grade pre-release ca
   making a release claim. Staging readiness is go for internal Column Five
   Brandcode rehearsal only; production proof, production key issuance, public
   package/source posture, directory metadata, final legal/subprocessor launch
-  language, and release remain Jason/legal/ops blockers.
+  language, and release remain maintainer/legal/ops blockers.
 - Jason has now authorized production proof/live-key testing for `brandcode`,
   but production proof is blocked on route/env provisioning. The durable
   preflight is `specs/brandcode-mcp-production-proof-preflight.md`.

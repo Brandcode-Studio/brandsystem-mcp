@@ -182,19 +182,17 @@ Rate-limit buckets are scoped by environment, brand slug, and API key id. They
 store request counts and expiry within the active window, not brand content,
 feedback text, history bodies, assets, or bearer tokens.
 
-Pre-release abuse response owner: Jason Lankow / Brandcode Studio Ops
-`<jlankow@columnfive.com>`. The owner may revoke, rotate, suspend, or throttle
-hosted Brandcode MCP API keys for abuse, leaked keys, excessive traffic,
-security risk, or service-stability risk.
+Pre-release abuse response owner: Brandcode Studio Ops. The owner may revoke,
+rotate, suspend, or throttle hosted Brandcode MCP API keys for abuse, leaked
+keys, excessive traffic, security risk, or service-stability risk.
 
 ## Deletion And Export Requests
 
 The MCP does not expose public self-serve deletion or export tools for hosted
 feedback/history. During pre-release, deletion/export requests must route to
-Jason Lankow / Brandcode Studio Ops for manual review through Brandcode/UCS
-operations.
+Brandcode Studio Ops for manual review through Brandcode/UCS operations.
 
-Before public release, Jason/legal/ops must decide and approve:
+Before public release, maintainer/legal/ops must decide and approve:
 
 - who may request export or deletion for brand runtime data, feedback, history,
   and package-safe assets;
@@ -217,7 +215,7 @@ public listing metadata, and release-candidate claims remain blocked.
 | Client-owned data boundary | Client-owned or client-controlled | Draft policy recorded |
 | Feedback retention | Limited and review-oriented UCS history | Final public language blocked |
 | History visibility | Scoped, compact, redacted summaries | Final public language blocked |
-| Deletion/export | Manual pre-release ops review only | Jason/legal/ops decision blocked |
+| Deletion/export | Manual pre-release ops review only | Maintainer/legal/ops decision blocked |
 | Asset custody | Package-safe only; private delivery blocked | Implementation proof complete |
 | Rate limits | Durable/shared proof on staging when Redis/KV env is configured | Release still needs Jason approval |
 | Source/package posture | Separate from hosted service access | Jason decision blocked |

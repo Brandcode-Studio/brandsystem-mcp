@@ -40,7 +40,7 @@ Copy this section for each client/brand review.
 | Client |  |
 | Brand slug |  |
 | Brand owner/admin |  |
-| Brandcode Ops owner | Jason Lankow / Brandcode Studio Ops `<jlankow@columnfive.com>` |
+| Brandcode Ops owner | Brandcode Studio Ops |
 | Environment requested | Production proof / public release (staging retired) |
 | Endpoint |  |
 | Key posture | Read-only / check-enabled / feedback-enabled / full proof |
@@ -88,7 +88,7 @@ only when all staging gates pass and these additional gates are satisfied.
 | Live key issuance | `bck_live_` key generation is approved, scoped, documented by non-secret metadata, and not printed or committed. |  |
 | Production env | Production service-token and durable shared rate-limit env are configured. |  |
 | Production smoke | Fresh production smoke passes with `fail: 0` before handoff. |  |
-| Abuse/key owner | Jason Lankow / Brandcode Studio Ops remains the named abuse and key-response owner, or a replacement owner is recorded. |  |
+| Abuse/key owner | Brandcode Studio Ops remains the named abuse and key-response owner, or a replacement owner is recorded. |  |
 | Client expectations | The client understands hosted pre-release access, no public package/source entitlement, no public SLA, and manual deletion/export review. |  |
 
 ## Public Release Readiness

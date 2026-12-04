@@ -622,8 +622,8 @@ Gate decision:
 - The hosted terms/rate-limit gate is blocked, not satisfied.
 - `brand_status.rate_limits.status` remains `not_reported_by_staging`.
 - `brand_status.rate_limits.release_gate` is now `blocked`.
-- At L14 time, the named blocker owner was still
-  `Jason decision / Brandcode operations owner`.
+- At L14 time, the blocker owner was still a pending maintainer decision on
+  the Brandcode operations owner.
 - Public release requires command-backed rate-limit enforcement or a
   Jason-approved operations owner and abuse-handling policy.
 
@@ -864,8 +864,8 @@ custody relaxation happened.
 
 Next state:
 
-- Jason named the pre-release abuse response owner as Jason Lankow /
-  Brandcode Studio Ops `<jlankow@columnfive.com>`.
+- The maintainer named Brandcode Studio Ops as the pre-release abuse response
+  owner.
 - Owner authority covers revoking, rotating, suspending, or throttling hosted
   Brandcode MCP API keys for abuse, leaked keys, excessive traffic, security
   risk, or service-stability risk.
@@ -999,9 +999,9 @@ Changed:
   separation.
 - Named the current deletion/export posture truthfully: hosted MCP has no
   public self-serve deletion or export tools for hosted feedback/history.
-- During pre-release, deletion/export requests route to Jason Lankow /
-  Brandcode Studio Ops for manual Brandcode/UCS operations review.
-- Public launch remains blocked until Jason/legal/ops approve requester
+- During pre-release, deletion/export requests route to Brandcode Studio Ops
+  for manual Brandcode/UCS operations review.
+- Public launch remains blocked until maintainer/legal/ops approve requester
   authorization, deletion/export scope, export package format, response
   windows, support escalation, and any required legal/subprocessor language.
 - Updated `SECURITY.md`, `README.md`, `llms.txt`,
@@ -1414,7 +1414,7 @@ relaxation, package/source posture change, production client key generation,
 self-serve deletion/export operation, public SLA, legal terms, or production
 endpoint proof happened.
 
-No next Ready lane is left because the next step is a named Jason/legal/ops
+No next Ready lane is left because the next step is a named maintainer/legal/ops
 decision blocker: approve or revise requester authorization, verification
 method, deletion/export scope, excluded systems, export format and delivery
 channel, response windows, escalation owner, and required legal/subprocessor
@@ -1454,7 +1454,7 @@ Purpose:
 - consolidate limited-client evidence into one staging/production/public
   go/no-go checklist;
 - keep public release and deletion/export launch language blocked until
-  Jason/legal/ops decisions are recorded;
+  maintainer/legal/ops decisions are recorded;
 - preserve Option 4 posture and avoid npm, directory, public listing, or
   release claims.
 
@@ -1473,8 +1473,8 @@ Recorded in:
 
 Decision posture:
 
-- Authorized requesters are brand owner/admin for the brand instance, or Jason
-  Lankow as Brandcode Studio Ops. For public operation, a recorded
+- Authorized requesters are brand owner/admin for the brand instance, or
+  Brandcode Studio Ops. For public operation, a recorded
   legal/contract contact is also acceptable when recorded for that client.
 - Authority proof is brand instance admin status or, for the internal Column
   Five Brandcode instance, verified `columnfivemedia.com` /
@@ -1493,7 +1493,7 @@ Decision posture:
   package-safe refs.
 - Response posture remains manual pre-release review with no public SLA or
   customer-facing timeline.
-- Escalation owner is Jason Lankow / Brandcode Studio Ops.
+- Escalation owner is Brandcode Studio Ops.
 - Draft legal/subprocessor language is accepted as useful review input, but
   public launch copy is not approved.
 
@@ -1667,7 +1667,7 @@ relaxation, production client key generation, self-serve deletion/export
 operation, public SLA, legal terms, or production endpoint proof happened.
 
 No next Ready lane remains because the next useful actions are named
-Jason/legal/ops decision blockers: explicit production proof/live-key
+maintainer/legal/ops decision blockers: explicit production proof/live-key
 approval, final public legal/subprocessor launch language, future public
 package/source approval, directory metadata, and explicit release approval.
 

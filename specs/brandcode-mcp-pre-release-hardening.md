@@ -188,8 +188,8 @@ Acceptance:
 
 14. **M001-L19 Hosted Rate Limit Abuse Posture**
     Complete. Added active in-process pre-release hosted rate limiting and
-    named Jason Lankow / Brandcode Studio Ops `<jlankow@columnfive.com>` as
-    the pre-release abuse response owner.
+    named Brandcode Studio Ops as the pre-release abuse response
+    owner.
 
 15. **M001-L20 Durable Shared Rate Limit Enforcement**
     Complete. Added optional durable shared Redis REST enforcement, pushed
