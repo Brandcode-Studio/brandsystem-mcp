@@ -454,16 +454,27 @@ describe("review_taste list", () => {
     const json = await call(client, "review_taste", { action: "list" });
     const [item] = json.items as Json[];
 
-    const fenced = (value: unknown, max: number) => {
+    const quoted = (value: unknown, max: number) => {
       expect(typeof value).toBe("string");
       const s = value as string;
       expect(s.startsWith('"') && s.endsWith('"')).toBe(true);
-      expect(s.slice(1, -1)).not.toContain('"');
       expect(s).not.toMatch(/[\p{Cc}\p{Cf}\u2028\u2029]/u);
       expect(s).not.toContain("https://");
       expect(s.length).toBeLessThanOrEqual(max + 2);
+      return s;
     };
-    fenced(item.text, REVIEW_TEXT_MAX.text);
+    const fenced = (value: unknown, max: number) => {
+      expect(quoted(value, max).slice(1, -1)).not.toContain('"');
+    };
+    // The capture text is returned only as its own data value, so it keeps
+    // its double quotes; every other defence still applies to it.
+    const text = quoted(item.text, REVIEW_TEXT_MAX.text);
+    expect(text.slice(1, -1)).toContain('"now"');
+    expect(text).toContain("[redacted-url]");
+    expect(item).toMatchObject({
+      text_altered: true,
+      can: { approve: false },
+    });
     fenced((item.captured_by as Json).label, REVIEW_TEXT_MAX.label);
     fenced((item.suggestion as Json).source_ref, REVIEW_TEXT_MAX.sourceRef);
     fenced((item.last_decision as Json).by_label, REVIEW_TEXT_MAX.label);
@@ -696,6 +707,43 @@ describe("review_taste items altered for display", () => {
       blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
     });
     expect(String(item.text)).not.toMatch(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/u);
+  });
+
+  it("keeps double quotes in the shown text, and leaves approve open", async () => {
+    const said = 'Use 12" margins and call the grid "the rail".';
+    const { json, item } = await listOne(said);
+    expect(item).toMatchObject({
+      text: `"${said}"`,
+      truncated: false,
+      text_altered: false,
+      can: { approve: true, defer: true, reject: true },
+      blocked: {},
+    });
+    // The text stays a data value: it never enters the instruction channel.
+    expect(whatHappened(json)).not.toContain("margins");
+    expect(nextSteps(json)).not.toContain("margins");
+    expect(nextSteps(json)).not.toContain(TEXT_ALTERED_FOR_DISPLAY);
+  });
+
+  it("still swaps double quotes in labels, notes, and source_ref", async () => {
+    const { item } = await listOne("Keep the pill padding generous.", {
+      capturedBy: { label: 'The "Design" lead', verified: true },
+      suggestion: { reach: "brand", workstream: null, batchId: null, sourceRef: 'Thread "R2"' },
+      lastDecision: {
+        decision: "defer",
+        byLabel: 'Reviewer "Two"',
+        at: "2026-12-01T11:00:00.000Z",
+        reach: null,
+        workstream: null,
+        batchId: null,
+        note: 'Wait for "round 3".',
+      },
+    });
+    expect(item).toMatchObject({
+      captured_by: { label: `"The 'Design' lead"` },
+      suggestion: { source_ref: `"Thread 'R2'"` },
+      last_decision: { by_label: `"Reviewer 'Two'"`, note: `"Wait for 'round 3'."` },
+    });
   });
 
   it("leaves approve open on visible emoji and accented letters", async () => {

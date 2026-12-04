@@ -42,10 +42,29 @@ export function cleanTasteText(value: unknown, maxLen: number): string | null {
   return flattened.length > maxLen ? `${flattened.slice(0, maxLen - 1)}…` : flattened;
 }
 
-/** cleanTasteText, then visibly quoted as data (fenceUntrusted). */
+/**
+ * cleanTasteText, then visibly quoted as data (fenceUntrusted). fenceUntrusted
+ * also swaps inner double quotes for single quotes, so a value interpolated
+ * into a sentence in an instruction channel (what_happened, next_steps)
+ * cannot close its own quotes there and have what follows read as prose.
+ */
 export function fenceTasteText(value: unknown, maxLen: number): string | null {
   const cleaned = cleanTasteText(value, maxLen);
   return cleaned === null ? null : fenceUntrusted(cleaned, maxLen);
+}
+
+/**
+ * cleanTasteText (control and format characters stripped, links redacted,
+ * whitespace flattened, length capped), then wrapped in double quotes like
+ * fenceTasteText, but with its inner double quotes kept. Only for text
+ * returned as its own value in a response's data, never interpolated into a
+ * sentence: there the JSON string is the boundary, so fenceTasteText's
+ * quote swap guards nothing and would only change what the text says
+ * (12" is not 12'). A reviewer must see the words an approval binds.
+ */
+export function quoteTasteText(value: unknown, maxLen: number): string | null {
+  const cleaned = cleanTasteText(value, maxLen);
+  return cleaned === null ? null : `"${cleaned}"`;
 }
 
 /** Scope labels: structural, so cleaned + capped but not quoted. */

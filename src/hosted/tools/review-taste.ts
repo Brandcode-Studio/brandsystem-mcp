@@ -52,7 +52,12 @@ import {
 } from "../../connectors/brandcode/trust.js";
 import { studioPersonKey } from "../auth.js";
 import { enforceToolScope } from "../scope.js";
-import { cleanTasteLabels, cleanTasteText, fenceTasteText } from "../taste-text.js";
+import {
+  cleanTasteLabels,
+  cleanTasteText,
+  fenceTasteText,
+  quoteTasteText,
+} from "../taste-text.js";
 import { describeUpstreamFailure } from "../upstream-errors.js";
 import type { HostedBrandContext } from "../types.js";
 
@@ -382,13 +387,16 @@ function alteredForDisplay(value: unknown, cleaned: string | null): boolean {
 /**
  * An item's text as the person will see it, whether this tool's own cap cut
  * it (Studio reports its own cut in `truncated`), and whether cleaning it for
- * display changed more than whitespace.
+ * display changed more than whitespace. The text keeps its double quotes
+ * (quoteTasteText, not fenceTasteText): it is returned only as items[].text
+ * and never placed in what_happened or next_steps, and the approval binds the
+ * stored words.
  */
 function reviewText(value: unknown): { text: string | null; cut: boolean; altered: boolean } {
   const visible = withoutInvisibleMarks(value);
   const whole = cleanTasteText(visible, Number.MAX_SAFE_INTEGER);
   return {
-    text: fenceTasteText(visible, REVIEW_TEXT_MAX.text),
+    text: quoteTasteText(visible, REVIEW_TEXT_MAX.text),
     cut: whole !== null && whole.length > REVIEW_TEXT_MAX.text,
     altered: alteredForDisplay(value, whole),
   };
