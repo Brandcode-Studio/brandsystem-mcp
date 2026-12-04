@@ -246,6 +246,8 @@ describe("review_taste scope", () => {
     expect(description).toContain("truncated true cannot be approved here");
     expect(description).toContain("text_altered true");
     expect(description).toContain("link redacted");
+    expect(description).toContain("both are decided in Brandcode Studio");
+    expect(description).not.toContain("advisory");
   });
 });
 
@@ -452,16 +454,27 @@ describe("review_taste list", () => {
     const json = await call(client, "review_taste", { action: "list" });
     const [item] = json.items as Json[];
 
-    const fenced = (value: unknown, max: number) => {
+    const quoted = (value: unknown, max: number) => {
       expect(typeof value).toBe("string");
       const s = value as string;
       expect(s.startsWith('"') && s.endsWith('"')).toBe(true);
-      expect(s.slice(1, -1)).not.toContain('"');
       expect(s).not.toMatch(/[\p{Cc}\p{Cf}\u2028\u2029]/u);
       expect(s).not.toContain("https://");
       expect(s.length).toBeLessThanOrEqual(max + 2);
+      return s;
     };
-    fenced(item.text, REVIEW_TEXT_MAX.text);
+    const fenced = (value: unknown, max: number) => {
+      expect(quoted(value, max).slice(1, -1)).not.toContain('"');
+    };
+    // The capture text is returned only as its own data value, so it keeps
+    // its double quotes; every other defence still applies to it.
+    const text = quoted(item.text, REVIEW_TEXT_MAX.text);
+    expect(text.slice(1, -1)).toContain('"now"');
+    expect(text).toContain("[redacted-url]");
+    expect(item).toMatchObject({
+      text_altered: true,
+      can: { approve: false },
+    });
     fenced((item.captured_by as Json).label, REVIEW_TEXT_MAX.label);
     fenced((item.suggestion as Json).source_ref, REVIEW_TEXT_MAX.sourceRef);
     fenced((item.last_decision as Json).by_label, REVIEW_TEXT_MAX.label);
@@ -660,6 +673,15 @@ describe("review_taste items altered for display", () => {
     ["a bidi override", "Keep the pill \u202Epadding\u202C generous."],
     ["a zero-width no-break space", "Keep the pill pad\uFEFFding generous."],
     ["a control character", "Keep the pill padding\u0007 generous."],
+    ["a variation selector", "Keep the pill padding generous \u2764\uFE0F."],
+    ["a supplementary variation selector", "Keep the pill pad\u{E0100}\u{E0141}ding generous."],
+    ["a combining grapheme joiner", "Keep the pill pad\u034Fding generous."],
+    ["a Hangul filler", "Keep the pill padding\u3164generous."],
+    ["a tag character", "Keep the pill padding generous.\u{E0041}\u{E0042}"],
+    ["a private-use character", "Keep the pill pad\uE000ding generous."],
+    ["an unassigned code point", "Keep the pill pad\u{50000}ding generous."],
+    ["a braille blank", "Keep the pill padding\u2800generous."],
+    ["a musical null notehead", "Keep the pill pad\u{1D159}ding generous."],
   ] as const) {
     it(`blocks approve when cleaning removed ${name}, and says to decide it in Studio`, async () => {
       const { json, item } = await listOne(text);
@@ -678,6 +700,65 @@ describe("review_taste items altered for display", () => {
       expect(steps).toContain("Defer and reject still work here");
     });
   }
+
+  it("removes variation selectors and other invisible marks from the shown text", async () => {
+    const { item } = await listOne(
+      "Keep \u3164the pill pad\u034Fding\u{E0100}\u{E01EF} generous \u2764\uFE0F.",
+    );
+    expect(item).toMatchObject({
+      text: '"Keep the pill padding generous \u2764."',
+      text_altered: true,
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+    expect(String(item.text)).not.toMatch(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/u);
+  });
+
+  it("keeps double quotes in the shown text, and leaves approve open", async () => {
+    const said = 'Use 12" margins and call the grid "the rail".';
+    const { json, item } = await listOne(said);
+    expect(item).toMatchObject({
+      text: `"${said}"`,
+      truncated: false,
+      text_altered: false,
+      can: { approve: true, defer: true, reject: true },
+      blocked: {},
+    });
+    // The text stays a data value: it never enters the instruction channel.
+    expect(whatHappened(json)).not.toContain("margins");
+    expect(nextSteps(json)).not.toContain("margins");
+    expect(nextSteps(json)).not.toContain(TEXT_ALTERED_FOR_DISPLAY);
+  });
+
+  it("still swaps double quotes in labels, notes, and source_ref", async () => {
+    const { item } = await listOne("Keep the pill padding generous.", {
+      capturedBy: { label: 'The "Design" lead', verified: true },
+      suggestion: { reach: "brand", workstream: null, batchId: null, sourceRef: 'Thread "R2"' },
+      lastDecision: {
+        decision: "defer",
+        byLabel: 'Reviewer "Two"',
+        at: "2026-12-01T11:00:00.000Z",
+        reach: null,
+        workstream: null,
+        batchId: null,
+        note: 'Wait for "round 3".',
+      },
+    });
+    expect(item).toMatchObject({
+      captured_by: { label: `"The 'Design' lead"` },
+      suggestion: { source_ref: `"Thread 'R2'"` },
+      last_decision: { by_label: `"Reviewer 'Two'"`, note: `"Wait for 'round 3'."` },
+    });
+  });
+
+  it("leaves approve open on visible emoji and accented letters", async () => {
+    const { item } = await listOne("Keep the pill padding generous \u{1F389}, as on the caf\u00E9 posts.");
+    expect(item).toMatchObject({
+      text: '"Keep the pill padding generous \u{1F389}, as on the caf\u00E9 posts."',
+      text_altered: false,
+      can: { approve: true, defer: true, reject: true },
+      blocked: {},
+    });
+  });
 
   it("leaves approve open when only whitespace was collapsed", async () => {
     const { json, item } = await listOne(
@@ -714,9 +795,80 @@ describe("review_taste items altered for display", () => {
     });
   });
 
+  it("marks an item Studio blocks as text_altered_for_display, even when its own cleaning changed nothing", async () => {
+    const { json, item } = await listOne("Keep the pill padding generous.", {
+      can: { approve: false, defer: true, reject: true },
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+    expect(item).toMatchObject({
+      text: '"Keep the pill padding generous."',
+      truncated: false,
+      text_altered: true,
+      can: { approve: false, defer: true, reject: true },
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+    const steps = nextSteps(json);
+    expect(steps).toContain("text_altered true");
+    expect(steps).toContain(TEXT_ALTERED_FOR_DISPLAY);
+    expect(steps).toContain("decide it in Brandcode Studio at review_url");
+    expect(steps).toContain("Defer and reject still work here");
+  });
+
+  it("closes approve on a Studio text_altered_for_display block even if Studio's can says otherwise", async () => {
+    const { item } = await listOne("Keep the pill padding generous.", {
+      can: { approve: true, defer: true, reject: true },
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+    expect(item).toMatchObject({
+      text_altered: true,
+      can: { approve: false, defer: true, reject: true },
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+  });
+
   it("does not mark a quarantined capture, which is listed without text", async () => {
     const { item } = await listOne(INJECTION, { quarantined: true });
     expect(item).toMatchObject({ quarantined: true, text: null, text_altered: false });
+
+    const blocked = await listOne(INJECTION, {
+      quarantined: true,
+      blocked: { approve: TEXT_ALTERED_FOR_DISPLAY },
+    });
+    expect(blocked.item).toMatchObject({ quarantined: true, text: null, text_altered: false });
+    expect(nextSteps(blocked.json)).not.toContain("text_altered true");
+  });
+
+  it("hands Studio's 422 text_altered_for_display back with a next step to Studio", async () => {
+    const fetchMock = stubReview(() =>
+      jsonResponse(
+        { ok: false, code: TEXT_ALTERED_FOR_DISPLAY, message: "Decide this item in Studio." },
+        422,
+      ),
+    );
+    const { client } = await connectClient(buildContext());
+    const json = await call(client, "review_taste", {
+      action: "approve",
+      candidate_id: "hosted-taste-acme-001",
+      expected_text_sha256: HASH,
+      reach: "brand",
+    });
+    expect(reviewCalls(fetchMock)).toHaveLength(1);
+    expect(json).toMatchObject({
+      error: TEXT_ALTERED_FOR_DISPLAY,
+      upstream_status: 422,
+      canonical_mutation: false,
+      candidate_id: "hosted-taste-acme-001",
+    });
+    expect(whatHappened(json)).toContain("Brandcode Studio refused");
+    expect(whatHappened(json)).toContain("Nothing was decided");
+    expect(whatHappened(json)).not.toContain("may not have been recorded");
+    const steps = nextSteps(json);
+    expect(steps).toContain("link redacted");
+    expect(steps).toContain("cannot be approved here");
+    expect(steps).toContain("decide it in Brandcode Studio");
+    expect(steps).toContain("Defer and reject still work here");
+    expect(steps).not.toContain("retry in a moment");
+    expectNoSecrets(json);
   });
 });
 

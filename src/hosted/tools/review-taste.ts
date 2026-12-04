@@ -24,10 +24,10 @@
  * display changed more than its whitespace (a link redacted, control or
  * invisible characters removed), the item is shown with text_altered true
  * and approve blocked as text_altered_for_display, since the approval would
- * bind stored text the person never saw in that form. That block lives in
- * this tool's list and description only: Studio enforces the truncation
- * block, but it does not know this tool's display cleaning. Defer and reject
- * still work on both.
+ * bind stored text the person never saw in that form. A Studio refusal of
+ * an approve with that code is handed back with the same decide-in-Studio
+ * next step. Both are decided in Brandcode Studio. Defer and reject still
+ * work on both.
  *
  * Every string that came from a person or an agent (capture text, labels,
  * roles, notes, source_ref, ids echoed back) is cleaned, capped, and quoted
@@ -52,7 +52,12 @@ import {
 } from "../../connectors/brandcode/trust.js";
 import { studioPersonKey } from "../auth.js";
 import { enforceToolScope } from "../scope.js";
-import { cleanTasteLabels, cleanTasteText, fenceTasteText } from "../taste-text.js";
+import {
+  cleanTasteLabels,
+  cleanTasteText,
+  fenceTasteText,
+  quoteTasteText,
+} from "../taste-text.js";
 import { describeUpstreamFailure } from "../upstream-errors.js";
 import type { HostedBrandContext } from "../types.js";
 
@@ -81,9 +86,13 @@ export const TEXT_TOO_LONG_FOR_REVIEW = "text_too_long_for_review";
 /**
  * Why approve is blocked on an item whose listed text differs from its
  * stored text in more than whitespace: a link was redacted, or control or
- * invisible formatting characters were removed for display. The approval
+ * invisible characters (format characters, variation selectors, and other
+ * default-ignorable code points) were removed for display. The approval
  * would bind the stored text, which the person has not seen in that form, so
- * the item is decided in Brandcode Studio.
+ * the item is decided in Brandcode Studio. An item Brandcode Studio lists
+ * with approve blocked for this reason is marked the same way, and a
+ * Brandcode Studio refusal of an approve with this code gets the same next
+ * step.
  */
 export const TEXT_ALTERED_FOR_DISPLAY = "text_altered_for_display";
 
@@ -341,26 +350,56 @@ function invalidArguments(context: HostedBrandContext, input: Params, problem: s
 // ── list ─────────────────────────────────────────────────────────────────────
 
 /**
+ * Code points a reader cannot see: format characters (zero-width, bidi,
+ * tags) and the other default-ignorable code points, among them the
+ * variation selectors (U+FE00-U+FE0F, U+E0100-U+E01EF), the combining
+ * grapheme joiner and the Hangul fillers. The variation selector ranges are
+ * named as well as covered by the property. Surrogate, private-use and
+ * unassigned code points, the braille blank (U+2800) and the musical null
+ * notehead (U+1D159) render as nothing or as a box, so they count too; this
+ * matches the set Brandcode Studio blocks.
+ */
+const INVISIBLE_CODE_POINT =
+  /[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cs}\p{Co}\p{Cn}\u{2800}\u{1D159}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/u;
+const INVISIBLE_CODE_POINTS = new RegExp(INVISIBLE_CODE_POINT.source, "gu");
+
+/**
+ * Invisible code points that are not format characters, which
+ * cleanTasteText leaves in place, removed. Format characters are left for
+ * cleanTasteText, which turns them into spaces as it always has.
+ */
+function withoutInvisibleMarks(value: unknown): unknown {
+  return typeof value === "string"
+    ? value.replace(INVISIBLE_CODE_POINTS, (ch) => (/\p{Cf}/u.test(ch) ? ch : ""))
+    : value;
+}
+
+/**
  * Whether cleaning changed the text in more than its whitespace: a link
- * redacted, or control or format characters (zero-width, bidi) removed.
- * U+FEFF is a format character that \s also counts as whitespace, so format
- * characters are looked for directly.
+ * redacted, or control or invisible characters (zero-width, bidi, variation
+ * selectors and other default-ignorable code points) removed. U+FEFF is a
+ * format character that \s also counts as whitespace, so invisible code
+ * points are looked for directly.
  */
 function alteredForDisplay(value: unknown, cleaned: string | null): boolean {
   if (typeof value !== "string") return false;
-  if (/\p{Cf}/u.test(value)) return true;
+  if (INVISIBLE_CODE_POINT.test(value)) return true;
   return (cleaned ?? "") !== value.replace(/\s+/g, " ").trim();
 }
 
 /**
  * An item's text as the person will see it, whether this tool's own cap cut
  * it (Studio reports its own cut in `truncated`), and whether cleaning it for
- * display changed more than whitespace.
+ * display changed more than whitespace. The text keeps its double quotes
+ * (quoteTasteText, not fenceTasteText): it is returned only as items[].text
+ * and never placed in what_happened or next_steps, and the approval binds the
+ * stored words.
  */
 function reviewText(value: unknown): { text: string | null; cut: boolean; altered: boolean } {
-  const whole = cleanTasteText(value, Number.MAX_SAFE_INTEGER);
+  const visible = withoutInvisibleMarks(value);
+  const whole = cleanTasteText(visible, Number.MAX_SAFE_INTEGER);
   return {
-    text: fenceTasteText(value, REVIEW_TEXT_MAX.text),
+    text: quoteTasteText(visible, REVIEW_TEXT_MAX.text),
     cut: whole !== null && whole.length > REVIEW_TEXT_MAX.text,
     altered: alteredForDisplay(value, whole),
   };
@@ -382,9 +421,13 @@ function shapeItem(raw: unknown) {
     : reviewText(item.text);
   // The person cannot approve text they could not read in full here, or
   // text they read only as cleaned for display: the approval binds the
-  // stored text.
+  // stored text. When Brandcode Studio blocks approve as
+  // text_altered_for_display, the item is marked altered even if this
+  // tool's own cleaning changed nothing, so the list carries the
+  // decide-in-Studio next step.
   const truncated = item.truncated === true || shown.cut;
-  const altered = shown.altered;
+  const altered =
+    !quarantined && (shown.altered || blocked?.approve === TEXT_ALTERED_FOR_DISPLAY);
 
   const blockedShaped: Record<string, string> = {};
   for (const decision of DECISIONS) {
@@ -732,6 +775,8 @@ function refusalNextStep(code: string): string {
       return "This item needs better wording before approval: reject it and capture the better wording, or edit it in Brandcode Studio";
     case TEXT_TOO_LONG_FOR_REVIEW:
       return "This item's text is longer than review_taste can show in full, so it cannot be approved here: tell the person, and decide it in Brandcode Studio, where the full text is shown, or reject it and capture a shorter wording";
+    case TEXT_ALTERED_FOR_DISPLAY:
+      return "This item's text is shown here with a link redacted or control or invisible characters removed, so the person has not seen the text an approval would bind and it cannot be approved here: tell the person, and decide it in Brandcode Studio. Defer and reject still work here";
     case "text_changed":
       return "The text changed since it was listed: list again, show the person the current text, and ask again before deciding";
     case "reach_required":
