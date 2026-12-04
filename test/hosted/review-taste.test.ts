@@ -246,7 +246,7 @@ describe("review_taste scope", () => {
     expect(description).toContain("truncated true cannot be approved here");
     expect(description).toContain("text_altered true");
     expect(description).toContain("link redacted");
-    expect(description).toContain("Brandcode Studio refuses an approve of either one too");
+    expect(description).toContain("both are decided in Brandcode Studio");
     expect(description).not.toContain("advisory");
   });
 });
