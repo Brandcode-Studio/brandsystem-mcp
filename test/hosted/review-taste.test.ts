@@ -678,6 +678,10 @@ describe("review_taste items altered for display", () => {
     ["a combining grapheme joiner", "Keep the pill pad\u034Fding generous."],
     ["a Hangul filler", "Keep the pill padding\u3164generous."],
     ["a tag character", "Keep the pill padding generous.\u{E0041}\u{E0042}"],
+    ["a private-use character", "Keep the pill pad\uE000ding generous."],
+    ["an unassigned code point", "Keep the pill pad\u{50000}ding generous."],
+    ["a braille blank", "Keep the pill padding\u2800generous."],
+    ["a musical null notehead", "Keep the pill pad\u{1D159}ding generous."],
   ] as const) {
     it(`blocks approve when cleaning removed ${name}, and says to decide it in Studio`, async () => {
       const { json, item } = await listOne(text);

@@ -354,10 +354,13 @@ function invalidArguments(context: HostedBrandContext, input: Params, problem: s
  * tags) and the other default-ignorable code points, among them the
  * variation selectors (U+FE00-U+FE0F, U+E0100-U+E01EF), the combining
  * grapheme joiner and the Hangul fillers. The variation selector ranges are
- * named as well as covered by the property.
+ * named as well as covered by the property. Surrogate, private-use and
+ * unassigned code points, the braille blank (U+2800) and the musical null
+ * notehead (U+1D159) render as nothing or as a box, so they count too; this
+ * matches the set Brandcode Studio blocks.
  */
 const INVISIBLE_CODE_POINT =
-  /[\p{Cf}\p{Default_Ignorable_Code_Point}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/u;
+  /[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cs}\p{Co}\p{Cn}\u{2800}\u{1D159}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/u;
 const INVISIBLE_CODE_POINTS = new RegExp(INVISIBLE_CODE_POINT.source, "gu");
 
 /**
