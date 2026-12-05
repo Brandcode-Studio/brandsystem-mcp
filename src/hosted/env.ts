@@ -180,6 +180,18 @@ export function readSignInOptions(
       error: `${BRANDCODE_MCP_SIGN_IN_BRANDS_ENV} must list brand slugs, comma-separated`,
     };
   }
+  // Brandcode Studio accepts the role lookup and the vouched person only with
+  // the read and write audience tokens, never the legacy single token, so
+  // sign-in stays off rather than failing every request.
+  if (
+    !readTrimmed(env, BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV) ||
+    !readTrimmed(env, BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV)
+  ) {
+    return {
+      options: null,
+      error: `sign-in needs ${BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV} and ${BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV}; Brandcode Studio refuses the legacy single token for it`,
+    };
+  }
   const explicitOrigin = env[BRANDCODE_MCP_PUBLIC_ORIGIN_ENV];
   const defaultHost = DEFAULT_PUBLIC_HOST[environment];
   const publicOrigin = explicitOrigin?.trim()

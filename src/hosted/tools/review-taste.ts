@@ -742,7 +742,15 @@ async function decisionResponse(context: HostedBrandContext, input: Params) {
 
 // ── refusals and failures ────────────────────────────────────────────────────
 
-function refusalNextStep(code: string): string {
+function refusalNextStep(code: string, signedIn: boolean): string {
+  if (
+    signedIn &&
+    (code === "person_key_refused" || code === "person_key_required")
+  ) {
+    // Studio's refusal of a signed-in person: no longer on the brand, or the
+    // server's vouch was not accepted. A new key is not the fix.
+    return "Tell the person Brandcode Studio did not accept them as a reviewer on this brand (they may no longer be on it); a brand owner or admin can check their membership in Team & Settings";
+  }
   switch (code) {
     case "person_key_required":
     case "person_key_refused":
@@ -818,7 +826,7 @@ function refusalResponse(
     what_happened: decisionUnknown
       ? `Brandcode Studio could not complete ${detail}. ${DECISION_UNKNOWN}`
       : `Brandcode Studio refused ${detail}. ${input.action === "list" ? "Nothing was listed." : "Nothing was decided."}`,
-    next_steps: [decisionUnknown ? DECISION_UNKNOWN_STEP : refusalNextStep(code)],
+    next_steps: [decisionUnknown ? DECISION_UNKNOWN_STEP : refusalNextStep(code, context.auth.keySource === "sign_in")],
     data: {
       error: code,
       upstream_status: upstreamStatus,

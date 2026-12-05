@@ -185,7 +185,15 @@ function buildPayload(
 }
 
 /** What to tell the agent after a refusal, by refusal code. */
-function refusalNextStep(code: string): string {
+function refusalNextStep(code: string, signedIn: boolean): string {
+  if (
+    signedIn &&
+    (code === "person_key_refused" || code === "person_key_required")
+  ) {
+    // Studio's refusal of a signed-in person: no longer on the brand, or the
+    // server's vouch was not accepted. A new key is not the fix.
+    return "Tell the person Brandcode Studio did not accept them as a capturer on this brand (they may no longer be on it); a brand owner or admin can check their membership in Team & Settings";
+  }
   switch (code) {
     case "missing_reason":
       return "Call capture_taste with a specific attribute_reason naming what worked or failed";
@@ -198,6 +206,7 @@ function refusalNextStep(code: string): string {
     case "person_key_required":
       return "Tell the person Brandcode Studio records captures only from a key it issued to them, and that the Brandcode admin can issue one";
     case "sink_failed":
+    case "capture_unavailable":
       return "Retry in a moment. The capture was not recorded.";
     default:
       return "Check the brand slug and hosted capture authority, then retry";
@@ -215,7 +224,7 @@ function refusedResponse(
   const code = sanitizeCode(result.code ?? result.error ?? "refused");
   return buildResponse({
     what_happened: `UCS refused the taste capture for "${context.slug}": ${result.message ? fenceUntrusted(result.message, 200) : code}. The capture was not recorded.`,
-    next_steps: [refusalNextStep(code)],
+    next_steps: [refusalNextStep(code, context.auth.keySource === "sign_in")],
     data: {
       error: code,
       ...(typeof result.status === "number" ? { upstream_status: result.status } : {}),
