@@ -33,6 +33,15 @@ const TIMEOUT_MS = 15_000;
 /** Header that carries the person's own Brandcode MCP key to UCS. */
 export const PERSON_KEY_HEADER = "x-brandcode-mcp-person-key";
 
+/**
+ * Header that carries a signed-in person's WorkOS user id to UCS when the
+ * request came with a sign-in token instead of a key. The hosted server has
+ * verified that token for this brand and vouches for the person with its own
+ * service credential; Studio rechecks the person's role before recording
+ * anything. Never sent together with PERSON_KEY_HEADER.
+ */
+export const VOUCHED_PERSON_HEADER = "x-brandcode-mcp-vouched-person";
+
 export type HostedRuntimeRoute =
   | "taste-capture"
   | "taste-guidance"
@@ -120,13 +129,22 @@ export async function requestHostedRoute<T>(
     body?: unknown;
     /** The person's own key, sent in PERSON_KEY_HEADER when present. */
     personKey?: string;
+    /**
+     * A signed-in person's WorkOS user id, sent in VOUCHED_PERSON_HEADER when
+     * present and no person key is.
+     */
+    vouchedPersonId?: string;
     label: string;
   },
 ): Promise<T | HostedRouteRefusal> {
   const res = await fetch(url, {
     method: options.method,
     headers: {
-      ...(options.personKey ? { [PERSON_KEY_HEADER]: options.personKey } : {}),
+      ...(options.personKey
+        ? { [PERSON_KEY_HEADER]: options.personKey }
+        : options.vouchedPersonId
+          ? { [VOUCHED_PERSON_HEADER]: options.vouchedPersonId }
+          : {}),
       accept: "application/json",
       ...(options.body !== undefined
         ? { "content-type": "application/json" }
@@ -205,7 +223,7 @@ export async function postTasteCapture(
   slug: string,
   authToken: string,
   payload: TasteCapturePayload,
-  options: { personKey?: string } = {},
+  options: { personKey?: string; vouchedPersonId?: string } = {},
 ): Promise<TasteCaptureResponse> {
   return requestHostedRoute<TasteCaptureResponse>(
     hostedRuntimeRouteUrl(baseUrl, slug, "taste-capture"),
@@ -214,6 +232,7 @@ export async function postTasteCapture(
       authToken,
       body: payload,
       personKey: options.personKey,
+      vouchedPersonId: options.vouchedPersonId,
       label: "capture",
     },
   );

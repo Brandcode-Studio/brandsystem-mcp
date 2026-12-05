@@ -29,7 +29,61 @@ export interface BrandcodeMcpAuthInfo {
    * Studio has never seen. Absent: an injected validator (tests). Only "ucs"
    * keys are forwarded to Studio as the person's key (studioPersonKey).
    */
-  keySource?: "ucs" | "env";
+  keySource?: "ucs" | "env" | "sign_in";
+  /**
+   * The signed-in person, when the request came with a sign-in token rather
+   * than a Brandcode key (keySource "sign_in"). Their token is never kept:
+   * `token` is empty for these requests.
+   */
+  person?: SignedInPerson;
+}
+
+/** A person's role on one brand in Brandcode Studio. */
+export type BrandRole =
+  | "owner"
+  | "admin"
+  | "editor"
+  | "reviewer"
+  | "member"
+  | "viewer";
+
+export interface SignedInPerson {
+  /** WorkOS user id, the token's subject. */
+  userId: string;
+  /** The OAuth client that asked for the token (audit only), or null. */
+  clientId: string | null;
+  /** Their role on this brand, from Brandcode Studio. */
+  role: BrandRole;
+}
+
+/**
+ * Sign-in (OAuth) settings. Absent means sign-in is off and only Brandcode
+ * keys are accepted. See src/hosted/sign-in.ts.
+ */
+export interface SignInOptions {
+  /** The sign-in service's issuer, exactly as its tokens carry it, no trailing slash. */
+  issuer: string;
+  /** This server's public origin, e.g. https://mcp.brandcode.studio, no trailing slash. */
+  publicOrigin: string;
+  /** Brand slugs where sign-in is on. */
+  brands: string[];
+  /** Key-set override (tests). Defaults to the issuer's published keys. */
+  jwks?: import("jose").JWTVerifyGetKey;
+  /** Role lookup override (tests). */
+  lookupBrandRole?: (input: {
+    ucsBaseUrl: string;
+    readServiceToken: string;
+    slug: string;
+    userId: string;
+  }) => Promise<BrandRole | null>;
+  /** Role cache override (tests). */
+  roleCache?: {
+    get(
+      slug: string,
+      userId: string,
+    ): { hit: true; role: BrandRole | null } | { hit: false };
+    set(slug: string, userId: string, role: BrandRole | null): void;
+  };
 }
 
 export interface HostedBrandContext {
@@ -98,6 +152,8 @@ export interface HostedRuntimeOptions {
   validationCache?: KeyValidationCacheLike;
   /** Optional hosted rate-limit override (tests inject a deterministic store). */
   rateLimit?: HostedRateLimitOptions | false;
+  /** Sign-in settings. Absent: Brandcode keys only. */
+  signIn?: SignInOptions;
 }
 
 /** Minimal interface of the key-validation cache (see auth.ts). */

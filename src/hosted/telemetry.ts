@@ -22,6 +22,17 @@ import { strictInputSchema } from "../lib/tool-schema.js";
 
 export const HOSTED_AGENT_RUN_TELEMETRY_STATUS = "active";
 
+/** Hosted tools that only read (and say so in their MCP annotations). */
+export const READ_ONLY_HOSTED_TOOLS: ReadonlySet<string> = new Set([
+  "brand_runtime",
+  "brand_search",
+  "brand_check",
+  "brand_status",
+  "list_brand_assets",
+  "get_brand_asset",
+  "brand_history",
+]);
+
 export interface AgentRunRecordInput {
   ucsBaseUrl: string;
   ucsServiceToken: string;
@@ -93,6 +104,16 @@ function buildAgentRunEntry(input: AgentRunRecordInput): Record<string, unknown>
         surfaceLabel: "Brandcode MCP hosted tool call",
         freshnessState: "live",
         keyId: input.auth.keyId,
+        // Per-person audit for sign-in requests: who, with which client,
+        // in which role. Key requests carry the key id only, as before.
+        credential: input.auth.keySource === "sign_in" ? "sign_in" : "key",
+        ...(input.auth.keySource === "sign_in" && input.auth.person
+          ? {
+              personId: input.auth.person.userId,
+              personRole: input.auth.person.role,
+              clientId: input.auth.person.clientId,
+            }
+          : {}),
         environment: input.auth.environment,
         requestId: input.requestId,
         ...(input.clientRequestId
@@ -304,6 +325,15 @@ export function wrapServerWithTelemetry(
     }
   ).registerTool.bind(server);
 
+  /**
+   * MCP tool annotations. The tools that only read are marked read-only so
+   * ChatGPT does not ask the person to confirm each one; capture, review and
+   * feedback write and stay unmarked (clients treat that as a write).
+   */
+  function annotationsFor(name: string): { readOnlyHint: true } | undefined {
+    return READ_ONLY_HOSTED_TOOLS.has(name) ? { readOnlyHint: true } : undefined;
+  }
+
   function instrument(name: string, callback: AnyToolCallback): AnyToolCallback {
     return async (...args: unknown[]) => {
       const startedAt = Date.now();
@@ -360,6 +390,16 @@ export function wrapServerWithTelemetry(
     ];
     if (typeof third === "function") {
       // tool(name, description, callback) — the zero-arg-schema overload.
+      // Registered through registerTool (same empty input schema) so it can
+      // carry annotations.
+      const annotations = annotationsFor(name);
+      if (annotations) {
+        return registerToolBound(
+          name,
+          { description, annotations },
+          instrument(name, third as AnyToolCallback),
+        );
+      }
       return originalTool(name, description, instrument(name, third as AnyToolCallback));
     }
     if (typeof fourth === "function" && third && typeof third === "object") {
@@ -367,9 +407,14 @@ export function wrapServerWithTelemetry(
       // registerTool (not the legacy tool() overload, which only accepts raw
       // shapes) so the advertised input schema stays a closed object under
       // zod 4 — see strictInputSchema.
+      const annotations = annotationsFor(name);
       return registerToolBound(
         name,
-        { description, inputSchema: strictInputSchema(third) },
+        {
+          description,
+          inputSchema: strictInputSchema(third),
+          ...(annotations ? { annotations } : {}),
+        },
         instrument(name, fourth as AnyToolCallback),
       );
     }

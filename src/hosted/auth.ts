@@ -31,6 +31,11 @@
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { UpstreamError } from "./brand-fetcher.js";
+import {
+  authorizeSignIn,
+  looksLikeSignInToken,
+  signInEnabledFor,
+} from "./sign-in.js";
 import type {
   BrandcodeMcpAuthInfo,
   BrandcodeMcpScope,
@@ -318,6 +323,19 @@ export function studioPersonKey(auth: BrandcodeMcpAuthInfo): string | undefined 
   return auth.keySource === "ucs" ? auth.token : undefined;
 }
 
+/**
+ * The signed-in person's WorkOS user id, sent to Brandcode Studio in the
+ * vouched-person header on taste capture and taste review, or undefined for
+ * a key. The server has verified the person's sign-in token for this brand;
+ * Studio rechecks their role before it records anything. The token itself is
+ * never forwarded.
+ */
+export function studioVouchedPersonId(
+  auth: BrandcodeMcpAuthInfo,
+): string | undefined {
+  return auth.keySource === "sign_in" ? auth.person?.userId : undefined;
+}
+
 /** True when the value is a scope this server understands. */
 export function isScope(value: unknown): value is BrandcodeMcpScope {
   return (
@@ -515,6 +533,35 @@ export async function authorizeRequest(
   }
 
   const environment = options.environment ?? "staging";
+
+  // Sign-in tokens: only for a brand with sign-in on, and only for a bearer
+  // shaped like a signed JWT. A Brandcode key never has that shape, so keys
+  // always take the path below, exactly as before.
+  if (
+    signInEnabledFor(options.signIn, slug) &&
+    !options.validateToken &&
+    looksLikeSignInToken(token)
+  ) {
+    const outcome = await authorizeSignIn({
+      token,
+      slug,
+      signIn: options.signIn,
+      environment,
+      ucsBaseUrl: options.ucsBaseUrl ?? DEFAULT_UCS_BASE_URL,
+      // Role lookup is a read (Studio checks the read audience).
+      readServiceToken: resolveUcsServiceTokens(options).read,
+    });
+    if (outcome.ok) return outcome.info;
+    if (outcome.reason === "not_a_member") {
+      throw new AuthError(
+        403,
+        "not_a_member",
+        `You are signed in, but you are not on the brand "${slug}" in Brandcode Studio. Ask a brand owner or admin to add you.`,
+      );
+    }
+    throw new AuthError(401, "invalid_token", "Token is not valid");
+  }
+
   const validator =
     options.validateToken ??
     (shouldUseEnvSeededKeys(environment)

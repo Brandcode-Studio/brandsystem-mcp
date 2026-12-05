@@ -16,12 +16,14 @@
 import {
   readAllowedHosts,
   readBrandcodeMcpServiceTokens,
+  readSignInOptions,
   readUcsBaseUrl,
   resolveHostedEnvironment,
   BRANDCODE_MCP_READ_SERVICE_TOKEN_ENV,
   BRANDCODE_MCP_WRITE_SERVICE_TOKEN_ENV,
 } from "./env.js";
 import { HOSTED_SUPPORT_POINTER } from "./rate-limit.js";
+import { PROTECTED_RESOURCE_METADATA_PREFIX } from "./sign-in.js";
 import { handleHostedRequest, type RouterOptions } from "./router.js";
 
 type Env = Record<string, string | undefined>;
@@ -50,6 +52,12 @@ export function misconfiguredResponse(): Response {
 export const HEALTH_FUNCTION_PATH = "/api/_health";
 
 /**
+ * vercel.json rewrites /.well-known/oauth-protected-resource/{slug} here,
+ * with the slug in the `brand` query parameter ("_prm" is never a slug).
+ */
+export const PROTECTED_RESOURCE_FUNCTION_PATH = "/api/_prm";
+
+/**
  * Vercel rewrites /{slug} to /api/{slug} and / to /api/_health; restore the
  * public shape.
  */
@@ -57,6 +65,15 @@ export function publicUrl(originalUrl: string): string {
   const url = new URL(originalUrl);
   if (url.pathname === HEALTH_FUNCTION_PATH) {
     url.pathname = "/";
+  } else if (url.pathname === PROTECTED_RESOURCE_FUNCTION_PATH) {
+    const brand = url.searchParams.get("brand") ?? "";
+    if (/^[a-z0-9][a-z0-9-]{0,63}$/.test(brand)) {
+      url.pathname = `${PROTECTED_RESOURCE_METADATA_PREFIX}${brand}`;
+      url.searchParams.delete("brand");
+    } else {
+      // Not a slug: a path the router answers 404 (never a brand).
+      url.pathname = "/_prm";
+    }
   } else if (url.pathname.startsWith("/api/")) {
     url.pathname = url.pathname.replace(/^\/api/, "") || "/";
   }
@@ -102,6 +119,12 @@ export function createHostedFetchHandler(
       return misconfiguredResponse();
     }
 
+    const signIn = readSignInOptions(env, resolved.environment);
+    if (signIn.error) {
+      // Sign-in stays off; Brandcode keys keep working. Logged, never returned.
+      console.error(`[brandcode-mcp] sign-in disabled: ${signIn.error}`);
+    }
+
     const rewritten = new Request(publicUrl(request.url), request);
     return handleHostedRequest(rewritten, {
       environment: resolved.environment,
@@ -111,6 +134,7 @@ export function createHostedFetchHandler(
       ucsReadServiceToken: tokens.read,
       ucsWriteServiceToken: tokens.write,
       allowedHosts: readAllowedHosts(env) ?? undefined,
+      ...(signIn.options ? { signIn: signIn.options } : {}),
       ...overrides,
     });
   };

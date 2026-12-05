@@ -114,3 +114,87 @@ export function readAllowedHosts(env: Env = process.env): string[] | null {
     .filter(Boolean);
   return hosts.length > 0 ? hosts : null;
 }
+
+export const BRANDCODE_MCP_SIGN_IN_ISSUER_ENV = "BRANDCODE_MCP_SIGN_IN_ISSUER";
+export const BRANDCODE_MCP_SIGN_IN_BRANDS_ENV = "BRANDCODE_MCP_SIGN_IN_BRANDS";
+export const BRANDCODE_MCP_PUBLIC_ORIGIN_ENV = "BRANDCODE_MCP_PUBLIC_ORIGIN";
+
+/** Public origin per environment when BRANDCODE_MCP_PUBLIC_ORIGIN is unset. */
+const DEFAULT_PUBLIC_HOST: Partial<Record<HostedEnvironment, string>> = {
+  production: "mcp.brandcode.studio",
+};
+
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** An https origin (or https origin plus path for the issuer), no trailing slash. */
+function readHttpsUrl(raw: string | undefined, allowPath: boolean): string | null {
+  const value = raw?.trim().replace(/\/+$/, "");
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password) return null;
+  if (url.search || url.hash) return null;
+  if (!allowPath && url.pathname !== "/") return null;
+  return value;
+}
+
+/**
+ * Sign-in settings, or none. Sign-in is on only when the issuer and at least
+ * one brand are set and valid; anything set but invalid turns it off and is
+ * reported in `error` (for server logs only), so keys keep working.
+ *
+ *   BRANDCODE_MCP_SIGN_IN_ISSUER  the sign-in service's issuer (https)
+ *   BRANDCODE_MCP_SIGN_IN_BRANDS  comma-separated brand slugs
+ *   BRANDCODE_MCP_PUBLIC_ORIGIN   this server's origin (default in production:
+ *                                 the production host)
+ */
+export function readSignInOptions(
+  env: Env,
+  environment: HostedEnvironment,
+): {
+  options: { issuer: string; publicOrigin: string; brands: string[] } | null;
+  error: string | null;
+} {
+  const rawIssuer = env[BRANDCODE_MCP_SIGN_IN_ISSUER_ENV]?.trim();
+  const rawBrands = env[BRANDCODE_MCP_SIGN_IN_BRANDS_ENV]?.trim();
+  if (!rawIssuer && !rawBrands) return { options: null, error: null };
+
+  const issuer = readHttpsUrl(rawIssuer, true);
+  if (!issuer) {
+    return {
+      options: null,
+      error: `${BRANDCODE_MCP_SIGN_IN_ISSUER_ENV} must be an https URL`,
+    };
+  }
+  const brands = (rawBrands ?? "")
+    .split(",")
+    .map((brand) => brand.trim())
+    .filter(Boolean);
+  if (brands.length === 0 || !brands.every((brand) => SLUG_PATTERN.test(brand))) {
+    return {
+      options: null,
+      error: `${BRANDCODE_MCP_SIGN_IN_BRANDS_ENV} must list brand slugs, comma-separated`,
+    };
+  }
+  const explicitOrigin = env[BRANDCODE_MCP_PUBLIC_ORIGIN_ENV];
+  const defaultHost = DEFAULT_PUBLIC_HOST[environment];
+  const publicOrigin = explicitOrigin?.trim()
+    ? readHttpsUrl(explicitOrigin, false)
+    : defaultHost
+      ? `https://${defaultHost}`
+      : null;
+  if (!publicOrigin) {
+    return {
+      options: null,
+      error: `${BRANDCODE_MCP_PUBLIC_ORIGIN_ENV} must be an https origin (it has no default in ${environment})`,
+    };
+  }
+  return {
+    options: { issuer, publicOrigin, brands: [...new Set(brands)] },
+    error: null,
+  };
+}

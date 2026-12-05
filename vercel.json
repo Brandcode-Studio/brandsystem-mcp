@@ -8,6 +8,10 @@
       "destination": "/api/_health"
     },
     {
+      "source": "/.well-known/oauth-protected-resource/:slug([a-z0-9][a-z0-9-]*)",
+      "destination": "/api/_prm?brand=:slug"
+    },
+    {
       "source": "/:slug([a-z0-9][a-z0-9-]*)",
       "destination": "/api/:slug"
     }
