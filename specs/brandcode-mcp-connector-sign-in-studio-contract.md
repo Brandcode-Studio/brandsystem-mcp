@@ -61,14 +61,39 @@ end a connector's refresh token.
 
 ## WorkOS settings (Jason's OK before any change)
 
-- Turn on client ID metadata documents. Keep dynamic client registration on as the fallback.
-- Add the resource indicator `https://mcp.brandcode.studio/*`.
-- Allow the redirect `https://claude.ai/api/mcp/auth_callback`.
-- Note the AuthKit issuer URL: the hosted server's `BRANDCODE_MCP_SIGN_IN_ISSUER` must equal it
-  exactly.
+Read on 2026-12-05 from the dashboard (Production environment, "Column Five's Project"). Nothing
+was changed.
+
+| Setting | Now | Needed |
+|---|---|---|
+| Dynamic client registration | On | On, as the fallback |
+| Client ID metadata documents | On | On |
+| MCP resource indicators | `https://c5os-mcp.vercel.app/me` only | **Add `https://mcp.brandcode.studio/*`** |
+| Default resource indicator | None | None. Claude and ChatGPT always send the resource. |
+| AuthKit domain and issuer | `https://competent-sugar-86.authkit.app` (the default domain) | Use as is |
+| Claude's callback | Not a dashboard setting | None. Metadata-document and dynamically registered clients bring their own redirect URIs. |
+
+The issuer's public metadata confirms the rest:
+
+- S256 PKCE;
+- `client_id_metadata_document_supported: true` and `none` as a token endpoint auth method, which
+  is what Claude needs in order to use metadata documents;
+- `authorization_response_iss_parameter_supported: true` (RFC 9207), which lets ChatGPT use its
+  generic redirect;
+- `offline_access`, so clients get refresh tokens.
+
+**The one change:** add the resource indicator `https://mcp.brandcode.studio/*`.
+
+**Optional:** people signing in see the `competent-sugar-86.authkit.app` address. A custom
+domain such as `auth.brandcode.studio` costs $99 a month for all of WorkOS's custom domains. If we
+change the domain, the issuer changes with it, so we would update the server setting too.
+
+The same environment already serves another MCP server (`c5os-mcp.vercel.app/me`). Every token is
+bound to one resource's audience, so a token for one server never works on the other.
 
 ## Hosted server settings
 
-- `BRANDCODE_MCP_SIGN_IN_ISSUER`: the AuthKit issuer, https, with no trailing slash.
+- `BRANDCODE_MCP_SIGN_IN_ISSUER`: `https://competent-sugar-86.authkit.app` (the AuthKit issuer,
+  with no trailing slash).
 - `BRANDCODE_MCP_SIGN_IN_BRANDS`: `cyera` for the first slice.
 - `BRANDCODE_MCP_PUBLIC_ORIGIN`: optional. Production defaults to `https://mcp.brandcode.studio`.
