@@ -23,7 +23,7 @@ import {
 } from "../../connectors/brandcode/capture.js";
 import { BrandcodeClientError } from "../../connectors/brandcode/client.js";
 import { fenceUntrusted } from "../../lib/untrusted-text.js";
-import { studioPersonKey } from "../auth.js";
+import { studioPersonKey, studioVouchedPersonId } from "../auth.js";
 import { enforceToolScope } from "../scope.js";
 import { REVIEW_TEXT_MAX } from "./review-taste.js";
 import { describeUpstreamFailure } from "../upstream-errors.js";
@@ -301,9 +301,13 @@ export function registerCaptureTaste(
           context.slug,
           context.ucsServiceToken,
           buildPayload(parsed.data, context),
-          // The person's own key, so Studio can record who captured this.
-          // Only a key Studio itself validated; never an env-seeded one.
-          { personKey: studioPersonKey(context.auth) },
+          // Who captured this: the person's own key (only one Studio itself
+          // validated, never an env-seeded one), or for a signed-in person
+          // their vouched WorkOS user id. Never their sign-in token.
+          {
+            personKey: studioPersonKey(context.auth),
+            vouchedPersonId: studioVouchedPersonId(context.auth),
+          },
         );
         if (!result.ok) return refusedResponse(context, parsed.data, result);
 

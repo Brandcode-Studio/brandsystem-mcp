@@ -27,9 +27,17 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
   authorizeRequest,
+  parseBearer,
   AuthError,
   resolveUcsServiceTokens,
 } from "./auth.js";
+import {
+  looksLikeSignInToken,
+  PROTECTED_RESOURCE_METADATA_PREFIX,
+  protectedResourceMetadata,
+  signInEnabledFor,
+  wwwAuthenticate,
+} from "./sign-in.js";
 import { fetchHostedBrandPackage, UpstreamError } from "./brand-fetcher.js";
 import {
   checkHostedIpRateLimit,
@@ -194,6 +202,44 @@ async function readBodyCapped(
   return { kind: "ok", text: new TextDecoder().decode(merged) };
 }
 
+/**
+ * GET /.well-known/oauth-protected-resource/{slug}. Only exact one-segment
+ * paths for a brand with sign-in on get a document; everything else is 404.
+ */
+async function protectedResourceMetadataResponse(
+  request: Request,
+  url: URL,
+  options: RouterOptions,
+): Promise<Response> {
+  const rest = url.pathname.slice(PROTECTED_RESOURCE_METADATA_PREFIX.length);
+  const slug = /^[a-z0-9][a-z0-9-]{0,63}$/.test(rest) ? rest : null;
+  if (!slug || !signInEnabledFor(options.signIn, slug)) {
+    return jsonError(404, { error: "not_found" });
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return jsonError(405, { error: "method_not_allowed" }, { allow: "GET, HEAD" });
+  }
+  const ipLimit = await checkHostedIpRateLimit({
+    ip: clientIpFromHeaders(request.headers),
+    environment: options.environment ?? "staging",
+    options: options.rateLimit,
+  });
+  if (ipLimit.error) return rateLimitUnavailable(slug);
+  if (!ipLimit.allowed) {
+    return jsonError(
+      429,
+      { error: "rate_limited", message: "Too many requests from this client. Retry later." },
+      ipLimit.retryAfterSeconds
+        ? { "retry-after": String(ipLimit.retryAfterSeconds) }
+        : {},
+    );
+  }
+  return jsonError(200, protectedResourceMetadata(options.signIn, slug), {
+    // Public, non-secret, and read by clients from other origins.
+    "access-control-allow-origin": "*",
+  });
+}
+
 export async function handleHostedRequest(
   request: Request,
   options: RouterOptions,
@@ -208,6 +254,14 @@ export async function handleHostedRequest(
       service: "brandcode-mcp",
       environment,
     });
+  }
+
+  // Sign-in discovery (RFC 9728): the protected resource document for a brand
+  // with sign-in on. Public and unauthenticated by design; still counted
+  // against the per-IP budget. Any other slug gets a 404. This (like the 401
+  // challenge) shows which brands have sign-in on, and nothing else.
+  if (url.pathname.startsWith(PROTECTED_RESOURCE_METADATA_PREFIX)) {
+    return protectedResourceMetadataResponse(request, url, options);
   }
 
   const slug = extractSlug(url.pathname);
@@ -247,22 +301,54 @@ export async function handleHostedRequest(
     auth = await authorizeRequest(request.headers, slug, options);
   } catch (err) {
     if (err instanceof AuthError) {
-      return jsonError(err.status, {
-        error: err.code,
-        message: err.message,
-        slug,
-      });
+      // On a brand with sign-in on, a 401 for a request with no bearer or
+      // with a sign-in token tells the client where to sign in (MCP
+      // authorization, RFC 9728). A Brandcode key, and every other brand,
+      // get exactly the answer they got before, so a key user is never sent
+      // to sign in.
+      const bearer = parseBearer(request.headers);
+      const challenge: Record<string, string> =
+        err.status === 401 &&
+        signInEnabledFor(options.signIn, slug) &&
+        (bearer === null || looksLikeSignInToken(bearer))
+          ? {
+              "www-authenticate": wwwAuthenticate(
+                options.signIn,
+                slug,
+                err.code === "invalid_token" ? "invalid_token" : undefined,
+              ),
+            }
+          : {};
+      return jsonError(
+        err.status,
+        {
+          error: err.code,
+          message: err.message,
+          slug,
+        },
+        challenge,
+      );
     }
     if (err instanceof UpstreamError) {
-      // Brandcode Studio refused this server's own credential while checking
-      // the key. Not a 401: the person's key was never checked, and MCP
-      // clients treat 401 as "sign in again".
+      // A credential could not be checked because of our side: Brandcode
+      // Studio refused this server's own credential, or Studio or the sign-in
+      // service could not be reached. Not a 401: the person's credential was
+      // never judged, and MCP clients treat 401 as "sign in again".
       console.error(
-        `[brandcode-mcp] key validation upstream error (slug "${slug}", ${err.code}): ${err.message}`,
+        `[brandcode-mcp] credential check upstream error (slug "${slug}", ${err.code}): ${err.message}`,
       );
+      const bearer = parseBearer(request.headers) ?? "";
+      const credential =
+        signInEnabledFor(options.signIn, slug) && looksLikeSignInToken(bearer)
+          ? "sign-in"
+          : "key";
+      const Credential = credential === "key" ? "Your key" : "Your sign-in";
       return jsonError(err.status, {
         error: err.code,
-        message: `Brandcode MCP could not check your key: Brandcode Studio rejected this server's own credentials. Your key was not checked and may be fine; this is a server configuration problem. ${HOSTED_SUPPORT_POINTER}.`,
+        message:
+          err.code === "ucs_auth"
+            ? `Brandcode MCP could not check your ${credential}: Brandcode Studio rejected this server's own credentials. ${Credential} was not checked and may be fine; this is a server configuration problem. ${HOSTED_SUPPORT_POINTER}.`
+            : `Brandcode MCP could not check your ${credential} right now. ${Credential} was not checked and may be fine. Retry later; ${HOSTED_SUPPORT_POINTER} if this persists.`,
         slug,
       });
     }

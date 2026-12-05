@@ -50,7 +50,7 @@ import {
   isTrustedBrandcodeOrigin,
   originOf,
 } from "../../connectors/brandcode/trust.js";
-import { studioPersonKey } from "../auth.js";
+import { studioPersonKey, studioVouchedPersonId } from "../auth.js";
 import { enforceToolScope } from "../scope.js";
 import {
   cleanTasteLabels,
@@ -499,6 +499,7 @@ async function listResponse(context: HostedBrandContext, input: Params) {
     slug: context.slug,
     authToken: context.ucsReadServiceToken || context.ucsServiceToken,
     personKey: studioPersonKey(context.auth),
+    vouchedPersonId: studioVouchedPersonId(context.auth),
     filter,
     limit: input.limit,
     cursor: input.cursor,
@@ -673,6 +674,7 @@ async function decisionResponse(context: HostedBrandContext, input: Params) {
     slug: context.slug,
     authToken: context.ucsServiceToken,
     personKey: studioPersonKey(context.auth),
+    vouchedPersonId: studioVouchedPersonId(context.auth),
     payload,
   });
   if (result.ok === false) {

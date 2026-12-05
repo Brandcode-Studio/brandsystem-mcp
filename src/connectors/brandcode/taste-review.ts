@@ -124,6 +124,8 @@ export async function fetchTasteReviewList(input: {
   authToken: string;
   /** The person's own key; omitted when Brandcode Studio cannot resolve it. */
   personKey?: string;
+  /** A signed-in person's WorkOS user id, when there is no key. */
+  vouchedPersonId?: string;
   filter?: TasteReviewFilter;
   limit?: number;
   cursor?: string;
@@ -138,6 +140,7 @@ export async function fetchTasteReviewList(input: {
     method: "GET",
     authToken: input.authToken,
     personKey: input.personKey,
+    vouchedPersonId: input.vouchedPersonId,
     label: "taste review",
   });
 }
@@ -149,6 +152,8 @@ export async function postTasteReviewDecision(input: {
   authToken: string;
   /** The person's own key; omitted when Brandcode Studio cannot resolve it. */
   personKey?: string;
+  /** A signed-in person's WorkOS user id, when there is no key. */
+  vouchedPersonId?: string;
   payload: TasteReviewDecisionPayload;
 }): Promise<TasteReviewDecisionResponse | HostedRouteRefusal> {
   return requestHostedRoute<TasteReviewDecisionResponse>(
@@ -157,6 +162,7 @@ export async function postTasteReviewDecision(input: {
       method: "POST",
       authToken: input.authToken,
       personKey: input.personKey,
+      vouchedPersonId: input.vouchedPersonId,
       body: input.payload,
       label: "taste review",
     },
