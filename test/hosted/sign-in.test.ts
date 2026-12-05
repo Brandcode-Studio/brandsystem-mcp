@@ -157,6 +157,11 @@ function mcpPost(path: string, token: string | null, body = initializeBody): Req
   });
 }
 
+const AUDIENCE_TOKENS = {
+  BRANDCODE_MCP_READ_SERVICE_TOKEN: "read-token",
+  BRANDCODE_MCP_WRITE_SERVICE_TOKEN: "write-token",
+};
+
 describe("sign-in settings from the environment", () => {
   it("is off when nothing is set", () => {
     expect(readSignInOptions({}, "production")).toEqual({ options: null, error: null });
@@ -165,6 +170,7 @@ describe("sign-in settings from the environment", () => {
   it("defaults the public origin in production", () => {
     const result = readSignInOptions(
       {
+        ...AUDIENCE_TOKENS,
         BRANDCODE_MCP_SIGN_IN_ISSUER: "https://auth.brandcode.example/",
         BRANDCODE_MCP_SIGN_IN_BRANDS: "cyera, cyera",
       },
@@ -188,7 +194,7 @@ describe("sign-in settings from the environment", () => {
       { BRANDCODE_MCP_SIGN_IN_ISSUER: "https://auth.example", BRANDCODE_MCP_SIGN_IN_BRANDS: "Cyera_X" },
       { BRANDCODE_MCP_SIGN_IN_BRANDS: "cyera" },
     ]) {
-      const result = readSignInOptions(env, "production");
+      const result = readSignInOptions({ ...AUDIENCE_TOKENS, ...env }, "production");
       expect(result.options).toBeNull();
       expect(result.error).toBeTruthy();
     }
@@ -196,6 +202,7 @@ describe("sign-in settings from the environment", () => {
     expect(
       readSignInOptions(
         {
+          ...AUDIENCE_TOKENS,
           BRANDCODE_MCP_SIGN_IN_ISSUER: "https://auth.example",
           BRANDCODE_MCP_SIGN_IN_BRANDS: "cyera",
           BRANDCODE_MCP_PUBLIC_ORIGIN: "https://mcp.brandcode.studio",
@@ -205,10 +212,27 @@ describe("sign-in settings from the environment", () => {
     ).toBeNull();
     // Staging has no default public origin.
     const staging = readSignInOptions(
-      { BRANDCODE_MCP_SIGN_IN_ISSUER: "https://auth.example", BRANDCODE_MCP_SIGN_IN_BRANDS: "cyera" },
+      {
+        ...AUDIENCE_TOKENS,
+        BRANDCODE_MCP_SIGN_IN_ISSUER: "https://auth.example",
+        BRANDCODE_MCP_SIGN_IN_BRANDS: "cyera",
+      },
       "staging",
     );
     expect(staging.options).toBeNull();
+  });
+
+  it("stays off with only the legacy single service token", () => {
+    const result = readSignInOptions(
+      {
+        BRANDCODE_MCP_SERVICE_TOKEN: "legacy-token",
+        BRANDCODE_MCP_SIGN_IN_ISSUER: "https://auth.example",
+        BRANDCODE_MCP_SIGN_IN_BRANDS: "cyera",
+      },
+      "production",
+    );
+    expect(result.options).toBeNull();
+    expect(result.error).toContain("legacy single token");
   });
 });
 
@@ -584,6 +608,53 @@ describe("the sign-in token is never passed on", () => {
     expect(audit).toContain(`person:${USER}`);
     expect(audit).toContain('\\"personRole\\":\\"editor\\"');
     expect(audit).toContain("client_claude");
+  });
+});
+
+describe("Studio refusing a signed-in person", () => {
+  async function captureWith(status: number, body: Record<string, unknown>) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })),
+    );
+    const capture = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: {
+        name: "capture_taste",
+        arguments: {
+          candidate_ref: "post-1",
+          verdict: "distinctive",
+          attribute_reason: "The crop reads as ours.",
+          candidate_text: "Hero with caption",
+          surface: "studio",
+          artifact_kind: "social-layout",
+        },
+      },
+    });
+    const res = await handleHostedRequest(
+      mcpPost("/cyera", await signToken(), capture),
+      routerOptions(signInOptions()),
+    );
+    const rpc = (await res.json()) as { result: { content: Array<{ text: string }> } };
+    const json = JSON.parse(rpc.result.content[0].text) as Record<string, unknown> & {
+      _metadata: { next_steps: string[] };
+    };
+    return { ...json, next_steps: json._metadata.next_steps };
+  }
+
+  it("points a refused signed-in capturer at their brand membership, not a key", async () => {
+    const json = await captureWith(403, { ok: false, code: "person_key_refused" });
+    expect(json.error).toBe("person_key_refused");
+    expect(json.next_steps[0]).toContain("membership");
+    expect(json.next_steps[0]).not.toContain("key");
+  });
+
+  it("asks for a retry when Studio cannot check the capturer", async () => {
+    const json = await captureWith(503, { ok: false, code: "capture_unavailable" });
+    expect(json).toMatchObject({ error: "capture_unavailable", upstream_status: 503 });
+    expect(json.next_steps[0]).toBe("Retry in a moment. The capture was not recorded.");
   });
 });
 
