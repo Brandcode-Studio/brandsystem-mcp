@@ -180,7 +180,11 @@ export interface VerifiedSignIn {
 /**
  * jose errors that are a verdict on the token. Anything else (the key set
  * could not be fetched, timed out, or came back malformed) is the sign-in
- * service failing, not the person's token.
+ * service failing, not the person's token. A token signed with a key id the
+ * key set does not hold is also treated as the service's side: right after a
+ * key rotation the set is refetched at most once every 30 seconds, and a 401
+ * then would send the person round a sign-in loop. A forged key id gains
+ * nothing from a 502.
  */
 function isTokenVerdict(err: unknown): boolean {
   return (
@@ -191,7 +195,6 @@ function isTokenVerdict(err: unknown): boolean {
     err instanceof joseErrors.JWSSignatureVerificationFailed ||
     err instanceof joseErrors.JOSEAlgNotAllowed ||
     err instanceof joseErrors.JOSENotSupported ||
-    err instanceof joseErrors.JWKSNoMatchingKey ||
     err instanceof joseErrors.JWKSMultipleMatchingKeys
   );
 }

@@ -193,6 +193,17 @@ export function readSignInOptions(
       error: `${BRANDCODE_MCP_PUBLIC_ORIGIN_ENV} must be an https origin (it has no default in ${environment})`,
     };
   }
+  // A token's audience is this origin plus the brand. Outside production the
+  // production origin would accept production tokens, so it is refused.
+  const productionOrigin = DEFAULT_PUBLIC_HOST.production
+    ? `https://${DEFAULT_PUBLIC_HOST.production}`
+    : null;
+  if (environment !== "production" && publicOrigin === productionOrigin) {
+    return {
+      options: null,
+      error: `${BRANDCODE_MCP_PUBLIC_ORIGIN_ENV} must not be the production origin outside production`,
+    };
+  }
   return {
     options: { issuer, publicOrigin, brands: [...new Set(brands)] },
     error: null,

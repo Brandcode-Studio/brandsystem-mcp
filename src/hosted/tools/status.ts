@@ -325,7 +325,9 @@ export function registerStatus(server: McpServer, context: HostedBrandContext) {
         "── Brandcode MCP (hosted) ────────────",
         `Slug:         ${context.slug}`,
         `Environment:  ${context.auth.environment}`,
-        `Key:          ${context.auth.keyId}…`,
+        context.auth.keySource === "sign_in"
+          ? `Signed in:    ${context.auth.person?.role ?? "member"} (person)`
+          : `Key:          ${context.auth.keyId}…`,
         `Scopes:       ${context.auth.scopes.join(", ") || "(none)"}`,
         `Real tools:   ${realTools.map((tool) => tool.tool).join(", ")}`,
         `Stubs:        ${stubTools.map((tool) => tool.tool).join(", ")}`,

@@ -192,6 +192,17 @@ describe("sign-in settings from the environment", () => {
       expect(result.options).toBeNull();
       expect(result.error).toBeTruthy();
     }
+    // Outside production, the production origin would accept production tokens.
+    expect(
+      readSignInOptions(
+        {
+          BRANDCODE_MCP_SIGN_IN_ISSUER: "https://auth.example",
+          BRANDCODE_MCP_SIGN_IN_BRANDS: "cyera",
+          BRANDCODE_MCP_PUBLIC_ORIGIN: "https://mcp.brandcode.studio",
+        },
+        "staging",
+      ).options,
+    ).toBeNull();
     // Staging has no default public origin.
     const staging = readSignInOptions(
       { BRANDCODE_MCP_SIGN_IN_ISSUER: "https://auth.example", BRANDCODE_MCP_SIGN_IN_BRANDS: "cyera" },
@@ -252,6 +263,15 @@ describe("discovery", () => {
     );
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toContain('error="invalid_token"');
+  });
+
+  it("never sends a Brandcode key user to sign in", async () => {
+    const res = await handleHostedRequest(
+      mcpPost("/cyera", "bck_live_not_a_real_key"),
+      routerOptions(signInOptions()),
+    );
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toBeNull();
   });
 
   it("adds no challenge on a brand without sign-in", async () => {
@@ -376,6 +396,20 @@ describe("checking a sign-in token", () => {
     );
     expect(res.status).toBe(502);
     expect(((await res.json()) as Record<string, unknown>).error).toBe("sign_in_unavailable");
+    expect(res.headers.get("www-authenticate")).toBeNull();
+  });
+
+  it("answers 502, not 401, for a key id the key set does not hold yet", async () => {
+    const token = await new SignJWT({})
+      .setProtectedHeader({ alg: "RS256", kid: "rotated-key" })
+      .setSubject(USER)
+      .setIssuer(ISSUER)
+      .setAudience(`${ORIGIN}/cyera`)
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(otherPrivateKey);
+    const res = await handleHostedRequest(mcpPost("/cyera", token), routerOptions(signInOptions()));
+    expect(res.status).toBe(502);
     expect(res.headers.get("www-authenticate")).toBeNull();
   });
 

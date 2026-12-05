@@ -258,8 +258,8 @@ export async function handleHostedRequest(
 
   // Sign-in discovery (RFC 9728): the protected resource document for a brand
   // with sign-in on. Public and unauthenticated by design; still counted
-  // against the per-IP budget. Any other brand gets a 404, so the document
-  // reveals nothing about which brands exist.
+  // against the per-IP budget. Any other slug gets a 404. This (like the 401
+  // challenge) shows which brands have sign-in on, and nothing else.
   if (url.pathname.startsWith(PROTECTED_RESOURCE_METADATA_PREFIX)) {
     return protectedResourceMetadataResponse(request, url, options);
   }
@@ -301,10 +301,16 @@ export async function handleHostedRequest(
     auth = await authorizeRequest(request.headers, slug, options);
   } catch (err) {
     if (err instanceof AuthError) {
-      // On a brand with sign-in on, a 401 tells the client where to sign in
-      // (MCP authorization, RFC 9728). Other brands answer exactly as before.
+      // On a brand with sign-in on, a 401 for a request with no bearer or
+      // with a sign-in token tells the client where to sign in (MCP
+      // authorization, RFC 9728). A Brandcode key, and every other brand,
+      // get exactly the answer they got before, so a key user is never sent
+      // to sign in.
+      const bearer = parseBearer(request.headers);
       const challenge: Record<string, string> =
-        err.status === 401 && signInEnabledFor(options.signIn, slug)
+        err.status === 401 &&
+        signInEnabledFor(options.signIn, slug) &&
+        (bearer === null || looksLikeSignInToken(bearer))
           ? {
               "www-authenticate": wwwAuthenticate(
                 options.signIn,

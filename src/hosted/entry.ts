@@ -99,6 +99,7 @@ export function createHostedFetchHandler(
   overrides: Partial<RouterOptions> = {},
 ) {
   warnOnEqualDedicatedTokens(env);
+  let signInErrorLogged = false;
 
   return async function fetchHandler(request: Request): Promise<Response> {
     const resolved = resolveHostedEnvironment(env);
@@ -120,8 +121,10 @@ export function createHostedFetchHandler(
     }
 
     const signIn = readSignInOptions(env, resolved.environment);
-    if (signIn.error) {
-      // Sign-in stays off; Brandcode keys keep working. Logged, never returned.
+    if (signIn.error && !signInErrorLogged) {
+      // Sign-in stays off; Brandcode keys keep working. Logged once per
+      // instance, never returned.
+      signInErrorLogged = true;
       console.error(`[brandcode-mcp] sign-in disabled: ${signIn.error}`);
     }
 
