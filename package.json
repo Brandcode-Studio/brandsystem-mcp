@@ -37,7 +37,7 @@
     "jose": "^6.2.18",
     "parse5-htmlparser2-tree-adapter": "^7.1.0",
     "pdfjs-dist": "^6.1.200",
-    "puppeteer-core": "^25.16.0",
+    "puppeteer-core": "^26.0.0",
     "yaml": "^2.9.0",
     "zod": "^4.6.7"
   },
