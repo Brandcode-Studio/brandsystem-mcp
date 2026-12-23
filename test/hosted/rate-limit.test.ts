@@ -450,7 +450,7 @@ describe("memory store bounds", () => {
     expect(store.buckets!.size).toBe(1);
   });
 
-  it("never drops live counters: new keys share an overflow bucket when full", async () => {
+  it("never drops live counters: new keys go to overflow shards when full", async () => {
     const store = createMemoryRateLimitStore();
     const t0 = 1_800_000_000_000;
     const check = (key: string, now = t0) =>
@@ -464,13 +464,23 @@ describe("memory store bounds", () => {
     const third = await check("attacker", t0 + 20);
     expect(third.count).toBe(3);
 
-    // New keys share one bucket while every window is still live.
-    const a = await check("new-a", t0 + 20);
-    const b = await check("new-b", t0 + 20);
-    expect(a.count).toBe(1);
-    expect(b.count).toBe(2);
+    // While every window is still live, a new key is counted in its overflow
+    // shard, consistently, and never gets a bucket of its own.
+    expect((await check("new-a", t0 + 20)).count).toBe(1);
+    expect((await check("new-a", t0 + 20)).count).toBe(2);
     expect(store.buckets!.has("new-a")).toBe(false);
-    expect(store.buckets!.size).toBe(10_001);
+
+    // New keys spread across shards instead of sharing one budget.
+    const counts: number[] = [];
+    for (let i = 0; i < 200; i += 1) {
+      counts.push((await check(`new-${i}`, t0 + 20)).count);
+    }
+    const overflowBuckets = [...store.buckets!.keys()].filter((k) =>
+      k.startsWith("brandcode:mcp:rate-limit-overflow:"),
+    );
+    expect(overflowBuckets.length).toBeGreaterThan(150);
+    expect(Math.max(...counts)).toBeLessThanOrEqual(4);
+    expect(store.buckets!.size).toBeLessThanOrEqual(10_000 + 1_024);
   });
 });
 

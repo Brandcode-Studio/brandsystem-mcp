@@ -90,8 +90,23 @@ const DURABLE_STORE_LOG_INTERVAL_MS = 60_000;
 const MEMORY_STORE_MAX_BUCKETS = 10_000;
 /** A full memory store scans for finished windows at most this often. */
 const MEMORY_STORE_PRUNE_INTERVAL_MS = 1_000;
-/** Shared bucket for new keys while a memory store is full of live windows. */
-const MEMORY_STORE_OVERFLOW_KEY = "brandcode:mcp:rate-limit-overflow";
+/**
+ * While a memory store is full of live windows, new keys are counted in one
+ * of this many overflow shards (by hash of the key), so filling the store
+ * cannot put every new client into a single shared budget.
+ */
+const MEMORY_STORE_OVERFLOW_SHARDS = 1_024;
+
+function overflowKey(key: string): string {
+  // FNV-1a: stable, cheap, spreads keys evenly across shards.
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  const shard = (hash >>> 0) % MEMORY_STORE_OVERFLOW_SHARDS;
+  return `brandcode:mcp:rate-limit-overflow:${shard}`;
+}
 
 export type HostedRateLimitError =
   | "rate_limit_store_unavailable"
@@ -510,7 +525,8 @@ export function createMemoryRateLimitStore(): HostedRateLimitStore {
       // Bound memory on long-lived instances (many distinct client IPs).
       // Finished windows are dropped; live counters never are, so flooding
       // new keys cannot reset anyone's budget. When the store is still full,
-      // new keys share one overflow bucket until windows finish.
+      // new keys are counted in hashed overflow shards until windows finish
+      // (at most MAX + SHARDS buckets).
       let key = input.key;
       if (!buckets.has(key) && buckets.size >= MEMORY_STORE_MAX_BUCKETS) {
         if (input.now - lastPruneAt >= MEMORY_STORE_PRUNE_INTERVAL_MS) {
@@ -522,7 +538,7 @@ export function createMemoryRateLimitStore(): HostedRateLimitStore {
           }
         }
         if (buckets.size >= MEMORY_STORE_MAX_BUCKETS) {
-          key = MEMORY_STORE_OVERFLOW_KEY;
+          key = overflowKey(input.key);
         }
       }
 
