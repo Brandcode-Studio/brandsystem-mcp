@@ -411,3 +411,100 @@ describe("handleHostedRequest — MCP protocol dispatch", () => {
   });
 });
 
+
+describe("handleHostedRequest — GET event stream", () => {
+  function countingStore() {
+    const memory = createMemoryRateLimitStore();
+    const counter = { checks: 0 };
+    const store: HostedRateLimitStore = {
+      mode: "durable_shared",
+      enforcement: "durable_shared_redis_fixed_window",
+      source: "counting test store",
+      check: async (input) => {
+        counter.checks += 1;
+        return memory.check(input);
+      },
+    };
+    return { store, counter };
+  }
+
+  it("answers 405 before rate limiting or auth", async () => {
+    const { store, counter } = countingStore();
+    const validateToken = vi.fn(validator);
+    const res = await handleHostedRequest(
+      buildRequest("https://mcp.example/acme", {
+        method: "GET",
+        headers: {
+          authorization: "Bearer bck_test_acme_read",
+          accept: "text/event-stream",
+        },
+      }),
+      { ...baseOptions, validateToken, rateLimit: { store } },
+    );
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("POST");
+    expect(await readJson(res)).toMatchObject({
+      error: "method_not_allowed",
+      slug: "acme",
+    });
+    expect(counter.checks).toBe(0);
+    expect(validateToken).not.toHaveBeenCalled();
+  });
+
+  it("answers 405 without a bearer too", async () => {
+    const res = await handleHostedRequest(
+      buildRequest("https://mcp.example/acme", {
+        method: "GET",
+        headers: { accept: "text/event-stream" },
+      }),
+      baseOptions,
+    );
+    expect(res.status).toBe(405);
+  });
+
+  it("leaves a plain GET (a probe) on the auth answer", async () => {
+    const res = await handleHostedRequest(
+      buildRequest("https://mcp.example/acme", { method: "GET" }),
+      baseOptions,
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("an MCP SDK client connects, calls a tool, and does not reconnect a GET stream", async () => {
+    const { store, counter } = countingStore();
+    const options = { ...baseOptions, rateLimit: { store } };
+    const methods: string[] = [];
+    const fetchThroughRouter = async (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      const request = new Request(input, init);
+      methods.push(request.method);
+      return handleHostedRequest(request, options);
+    };
+    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+    const { StreamableHTTPClientTransport } = await import(
+      "@modelcontextprotocol/sdk/client/streamableHttp.js"
+    );
+    const transport = new StreamableHTTPClientTransport(
+      new URL("https://mcp.example/acme"),
+      {
+        fetch: fetchThroughRouter,
+        requestInit: { headers: { authorization: "Bearer bck_test_acme_read" } },
+      },
+    );
+    const client = new Client({ name: "get-stream-test", version: "1.0.0" });
+    await client.connect(transport);
+    const tools = await client.listTools();
+    expect(tools.tools.length).toBeGreaterThan(0);
+
+    // A client that got a stream back would reconnect it after 1s.
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await client.close();
+
+    const gets = methods.filter((method) => method === "GET");
+    expect(gets.length).toBeLessThanOrEqual(1);
+    // initialize, initialized, tools/list: 3 POSTs, 3 store checks each at most.
+    expect(counter.checks).toBeLessThanOrEqual(3 * 3);
+  }, 10_000);
+});
