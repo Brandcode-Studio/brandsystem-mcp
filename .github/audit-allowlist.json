@@ -1,4 +1,20 @@
 {
   "$comment": "Temporarily accepted advisories for scripts/audit-gate.mjs. Each entry needs ghsa, reason, and expires (YYYY-MM-DD). Expired entries and entries that no longer match an advisory fail the gate, so this list cannot rot.",
-  "entries": []
+  "entries": [
+    {
+      "ghsa": "GHSA-42h4-gpjh-8xhf",
+      "reason": "Transitive through cheerio 1.2.0 (latest), which requires domutils ^3; the patched release is domutils 4.1.x, a major version cheerio does not accept yet. Impact is excessive CPU when parsing hostile HTML during local site extraction; no hosted code path reaches cheerio. Accepted until a forced override or cheerio replacement lands.",
+      "expires": "2027-01-22"
+    },
+    {
+      "ghsa": "GHSA-67qx-9g9r-35qr",
+      "reason": "Transitive through cheerio 1.2.0 (latest), which requires domutils ^3; the patched release is domutils 4.1.x, a major version cheerio does not accept yet. Impact is excessive CPU when parsing hostile HTML during local site extraction; no hosted code path reaches cheerio. Accepted until a forced override or cheerio replacement lands.",
+      "expires": "2027-01-22"
+    },
+    {
+      "ghsa": "GHSA-wp8c-jm64-5g84",
+      "reason": "Transitive through cheerio 1.2.0 (latest), which requires parse5 ^7; the patched release is parse5 8.1.1, a major version cheerio does not accept yet. Impact is excessive CPU when parsing hostile HTML during local site extraction; no hosted code path reaches cheerio. Accepted until a forced override or cheerio replacement lands.",
+      "expires": "2027-01-22"
+    }
+  ]
 }
