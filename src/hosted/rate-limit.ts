@@ -170,6 +170,15 @@ function healthOf(store: HostedRateLimitStore): DurableStoreHealth {
 }
 
 /**
+ * A healthy setup whose store is full, read-only, busy or over its plan. Read
+ * before the pattern below: Redis adds its script wording ("user_script",
+ * "running script") to any command that fails inside a script, so a full store
+ * would otherwise look like a bad script and refuse every request.
+ */
+const TEMPORARY_STORE_ERROR =
+  /\bOOM\b|maxmemory|READONLY|MISCONF|LOADING|BUSY|MASTERDOWN|CLUSTERDOWN|TRYAGAIN|quota|capacity|max requests limit|limit exceeded/i;
+
+/**
  * Errors that will not clear by waiting: wrong or revoked credentials, and a
  * script or reply the store rejects. These refuse (503) like a missing
  * configuration. Everything else (network, timeout, outage, plan quota) is
@@ -188,7 +197,9 @@ function storeErrorSummary(err: unknown): string {
 export function classifyStoreError(
   err: unknown,
 ): "unavailable" | "misconfigured" {
-  return MISCONFIGURED_STORE_ERROR.test(storeErrorSummary(err))
+  const summary = storeErrorSummary(err);
+  if (TEMPORARY_STORE_ERROR.test(summary)) return "unavailable";
+  return MISCONFIGURED_STORE_ERROR.test(summary)
     ? "misconfigured"
     : "unavailable";
 }

@@ -295,6 +295,26 @@ describe("durable store failure", () => {
     }
   });
 
+  it("treats a full, read-only or over-quota store as temporary, even inside a script", () => {
+    for (const message of [
+      "OOM command not allowed when used memory > 'maxmemory'. script: 8f1c, on @user_script:3.",
+      "READONLY You can't write against a read only replica. script: 8f1c, on @user_script:3.",
+      "ERR Error running script (call to f_8f1c): @user_script:3: OOM command not allowed",
+      "ERR DB capacity quota exceeded. script: 8f1c, on @user_script:3.",
+      "ERR max requests limit exceeded. Limit: 500000, Usage: 500000.",
+      "BUSY Redis is busy running a script.",
+    ]) {
+      expect(classifyStoreError(new Error(message)), message).toBe("unavailable");
+    }
+    for (const message of [
+      "ERR user_script:3: Script attempted to access nonexistent global variable 'foo' script: 8f1c, on @user_script:3.",
+      "WRONGPASS invalid or missing auth token",
+      "NOSCRIPT No matching script.",
+    ]) {
+      expect(classifyStoreError(new Error(message)), message).toBe("misconfigured");
+    }
+  });
+
   it("classifies quota, network and timeout errors as temporary", () => {
     for (const message of [
       "ERR max requests limit exceeded. Limit: 500000, Usage: 500001",
