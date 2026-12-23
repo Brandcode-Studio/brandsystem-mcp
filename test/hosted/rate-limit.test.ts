@@ -4,8 +4,12 @@ import {
   checkHostedRateLimit,
   clientIpFromHeaders,
   createMemoryRateLimitStore,
+  createRedisRateLimitStore,
 } from "../../src/hosted/rate-limit.js";
-import type { BrandcodeMcpAuthInfo } from "../../src/hosted/types.js";
+import type {
+  BrandcodeMcpAuthInfo,
+  HostedRateLimitStore,
+} from "../../src/hosted/types.js";
 
 const REDIS_ENV_VARS = [
   "BRANDCODE_MCP_RATE_LIMIT_REDIS_REST_URL",
@@ -176,6 +180,158 @@ describe("per-client-IP budget", () => {
     expect([...store.buckets!.keys()]).toContain(
       "brandcode:mcp:rate-limit-ip:staging:198.51.100.1",
     );
+  });
+});
+
+describe("durable store failure", () => {
+  const T0 = 1_800_000_000_000;
+
+  function failingStore(calls: { count: number }, failUntil = Infinity) {
+    let clock = 0;
+    const store: HostedRateLimitStore & { setClock(n: number): void } = {
+      mode: "durable_shared",
+      enforcement: "durable_shared_redis_fixed_window",
+      source: "durable shared test store",
+      setClock(n: number) {
+        clock = n;
+      },
+      async check(input) {
+        calls.count += 1;
+        if (clock < failUntil) throw new Error("ERR max requests limit exceeded");
+        return { count: 1, resetAt: input.now + input.windowMs };
+      },
+    };
+    return store;
+  }
+
+  it("falls back to per-instance limits instead of refusing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const calls = { count: 0 };
+    const result = await checkHostedRateLimit({
+      slug: "acme",
+      auth: auth({ environment: "production" }),
+      options: { store: failingStore(calls), now: () => T0 },
+    });
+    expect(result.allowed).toBe(true);
+    expect(result.error).toBeUndefined();
+    expect(result.degraded).toBe(true);
+    expect(result.snapshot).toMatchObject({
+      status: "degraded_in_process",
+      enforced: true,
+      enforcement: "in_process_fixed_window",
+    });
+    expectNoOpsLeak(result.snapshot);
+    expect(JSON.stringify(result.snapshot)).not.toMatch(/max requests limit/);
+  });
+
+  it("skips the failed store for a cool-down, then tries it again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const calls = { count: 0 };
+    const store = failingStore(calls, T0 + 1);
+    let now = T0;
+    const options = { store, now: () => now };
+    const key = auth({ environment: "production" });
+
+    await checkHostedRateLimit({ slug: "acme", auth: key, options });
+    const afterFailure = calls.count;
+    expect(afterFailure).toBeGreaterThan(0);
+
+    now = T0 + 29_000;
+    store.setClock(now);
+    const during = await checkHostedRateLimit({ slug: "acme", auth: key, options });
+    expect(calls.count).toBe(afterFailure);
+    expect(during.snapshot.status).toBe("degraded_in_process");
+
+    now = T0 + 31_000;
+    store.setClock(now);
+    const after = await checkHostedRateLimit({ slug: "acme", auth: key, options });
+    expect(calls.count).toBeGreaterThan(afterFailure);
+    expect(after.degraded).toBeUndefined();
+    expect(after.snapshot.status).toBe("active_durable_shared");
+  });
+
+  it("logs a failing store at most once a minute", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const store = failingStore({ count: 0 });
+    let now = T0;
+    const options = { store, now: () => now };
+    const key = auth({ environment: "production" });
+    for (const step of [0, 31_000, 62_000]) {
+      now = T0 + step;
+      await checkHostedRateLimit({ slug: "acme", auth: key, options });
+    }
+    const storeLogs = errors.mock.calls.filter(([line]) =>
+      String(line).includes("durable rate-limit store failed"),
+    );
+    expect(storeLogs).toHaveLength(2);
+  });
+
+  it("keeps the IP budget off the durable store", async () => {
+    const calls = { count: 0 };
+    const store = failingStore(calls);
+    const result = await checkHostedIpRateLimit({
+      ip: "198.51.100.9",
+      environment: "production",
+      options: { store, now: () => T0 },
+    });
+    expect(result.allowed).toBe(true);
+    expect(result.error).toBeUndefined();
+    expect(calls.count).toBe(0);
+  });
+});
+
+describe("Redis store", () => {
+  it("counts both per-key budgets in one script call", async () => {
+    const evalCalls: Array<{ keys: string[]; args: unknown[] }> = [];
+    const store = createRedisRateLimitStore({
+      redis: {
+        eval: (async (_script: string, keys: string[], args: unknown[]) => {
+          evalCalls.push({ keys, args });
+          return [3, 59_000, 7, 58_000];
+        }) as never,
+      },
+    });
+    const result = await checkHostedRateLimit({
+      slug: "acme",
+      auth: auth({ keyId: "key-one", environment: "production" }),
+      options: { store, now: () => 1_800_000_000_000 },
+    });
+    expect(evalCalls).toHaveLength(1);
+    expect(evalCalls[0].keys).toEqual([
+      "brandcode:mcp:rate-limit:production:acme:key-one",
+      "brandcode:mcp:rate-limit-global:production:key-one",
+    ]);
+    expect(evalCalls[0].args).toEqual(["60000"]);
+    expect(result.snapshot.status).toBe("active_durable_shared");
+    expect(result.snapshot.remaining).toBe(57);
+    expect(result.snapshot.global?.remaining).toBe(113);
+  });
+
+  it("treats a malformed script result as a store failure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const store = createRedisRateLimitStore({
+      redis: { eval: (async () => "OK") as never },
+    });
+    const result = await checkHostedRateLimit({
+      slug: "acme",
+      auth: auth({ environment: "production" }),
+      options: { store, now: () => 1_800_000_000_000 },
+    });
+    expect(result.degraded).toBe(true);
+    expect(result.snapshot.status).toBe("degraded_in_process");
+  });
+});
+
+describe("memory store bounds", () => {
+  it("drops finished windows once it holds 10,000 buckets", async () => {
+    const store = createMemoryRateLimitStore();
+    const t0 = 1_800_000_000_000;
+    for (let i = 0; i < 10_000; i += 1) {
+      await store.check({ key: `k${i}`, maxRequests: 1, windowMs: 1_000, now: t0 });
+    }
+    expect(store.buckets!.size).toBe(10_000);
+    await store.check({ key: "late", maxRequests: 1, windowMs: 1_000, now: t0 + 1_000 });
+    expect(store.buckets!.size).toBe(1);
   });
 });
 

@@ -296,14 +296,16 @@ describe("handleHostedRequest — MCP protocol dispatch", () => {
     expect(res.headers.get("x-ratelimit-limit")).toBe("10");
     expect(res.headers.get("x-ratelimit-remaining")).toBe("9");
     expect(res.headers.get("x-ratelimit-reset")).toBe("1800000030");
+    // The pre-auth IP budget is per-instance memory: only the two per-key
+    // budgets reach the shared store.
     expect(seenKeys).toEqual([
-      "brandcode:mcp:rate-limit-ip:staging:unknown",
       "brandcode:mcp:rate-limit:staging:acme:bck_test_acme_re",
       "brandcode:mcp:rate-limit-global:staging:bck_test_acme_re",
     ]);
   });
 
-  it("fails closed when the durable shared rate-limit store is unavailable", async () => {
+  it("serves on per-instance limits when the durable shared store is unavailable", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const unavailableStore: HostedRateLimitStore = {
       mode: "durable_shared",
       enforcement: "durable_shared_redis_fixed_window",
@@ -336,52 +338,75 @@ describe("handleHostedRequest — MCP protocol dispatch", () => {
       durableOptions,
     );
 
-    expect(res.status).toBe(503);
-    const body = await readJson(res);
-    expect(body).toMatchObject({
-      error: "rate_limit_unavailable",
-      slug: "acme",
-    });
-    expect(JSON.stringify(body)).not.toMatch(/@|redis unavailable|UPSTASH|BRANDCODE_MCP_/);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-ratelimit-limit")).toBe("10");
+    expect(res.headers.get("x-ratelimit-remaining")).toBe("9");
+    expect(errors).toHaveBeenCalledWith(
+      expect.stringContaining("durable rate-limit store failed"),
+    );
+    const text = await res.text();
+    expect(text).not.toMatch(/redis unavailable|UPSTASH|BRANDCODE_MCP_/);
+    vi.restoreAllMocks();
   });
 
-  it("reports the unavailable snapshot when only the per-key store check fails", async () => {
+  it("still enforces the per-key budget while the durable store is down", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const flakyStore: HostedRateLimitStore = {
+    let storeCalls = 0;
+    const unavailableStore: HostedRateLimitStore = {
       mode: "durable_shared",
       enforcement: "durable_shared_redis_fixed_window",
       source: "durable shared test store",
-      check: async (input) => {
-        if (input.key.includes("rate-limit-ip")) {
-          return { count: 1, resetAt: input.now + input.windowMs };
-        }
+      check: async () => {
+        storeCalls += 1;
         throw new Error("redis unavailable");
       },
     };
-    const res = await handleHostedRequest(
-      buildRequest("https://mcp.example/acme", {
-        method: "POST",
-        headers: {
-          authorization: "Bearer bck_test_acme_read",
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-        },
-        body: initializeBody(),
-      }),
-      { ...baseOptions, rateLimit: { store: flakyStore } },
-    );
-    expect(res.status).toBe(503);
-    const body = await readJson(res);
+    const limitedOptions = {
+      ...baseOptions,
+      rateLimit: {
+        maxRequests: 1,
+        windowMs: 60_000,
+        now: () => 1_800_000_000_000,
+        store: unavailableStore,
+        source: "router degraded test",
+      },
+    };
+    const send = (id: number) =>
+      handleHostedRequest(
+        buildRequest("https://mcp.example/acme", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer bck_test_acme_read",
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+          },
+          body: initializeBody(id),
+        }),
+        limitedOptions,
+      );
+
+    const first = await send(1);
+    expect(first.status).toBe(200);
+    const callsAfterFirst = storeCalls;
+    expect(callsAfterFirst).toBeGreaterThan(0);
+
+    const second = await send(2);
+    expect(second.status).toBe(429);
+    const body = await readJson(second);
     expect(body).toMatchObject({
-      error: "rate_limit_unavailable",
+      error: "rate_limited",
       slug: "acme",
       rate_limits: {
-        status: "unavailable",
-        enforced: false,
-        enforcement: "durable_shared_unavailable",
+        status: "degraded_in_process",
+        enforced: true,
+        enforcement: "in_process_fixed_window",
+        limit: 1,
+        remaining: 0,
         release_gate: "blocked",
       },
     });
+    // The failed store is not retried during its cool-down.
+    expect(storeCalls).toBe(callsAfterFirst);
     vi.restoreAllMocks();
   });
 });

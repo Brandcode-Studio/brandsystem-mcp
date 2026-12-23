@@ -1,18 +1,27 @@
 /**
  * Hosted Brandcode MCP rate limiting.
  *
- * Three fixed-window budgets share one store (Upstash Redis in deployed
- * environments, per-instance memory only in staging/dev without Redis):
+ * Three fixed-window budgets:
  *
  *   1. Per client IP, checked BEFORE key validation so unauthenticated
  *      callers cannot turn the hosted MCP into a UCS validation amplifier.
+ *      Always per-instance memory: a coarse abuse guard does not need a shared
+ *      count, and unauthenticated traffic (scanners included) must never
+ *      spend shared-store commands.
  *   2. Per key per brand slug (the original budget).
  *   3. Per key across all brand slugs, so a key bound to N slugs does not get
  *      N times the budget.
  *
- * Production fails closed: missing Redis configuration yields a 503 and the
- * operator disable flag is ignored. Client-facing snapshots never name env
- * vars or people; configuration detail is logged server-side only.
+ * Budgets 2 and 3 share one durable store (Upstash Redis in deployed
+ * environments, per-instance memory only in staging/dev without Redis) and
+ * are checked together in one store call.
+ *
+ * Production refuses to run without Redis configuration (503) and ignores the
+ * operator disable flag. When a configured durable store fails at runtime
+ * (outage, quota, timeout), budgets 2 and 3 fall back to per-instance memory
+ * for a short cool-down instead of refusing every request, and the failure is
+ * logged loudly. Client-facing snapshots never name env vars or people;
+ * configuration detail is logged server-side only.
  */
 import { Redis } from "@upstash/redis";
 import type {
@@ -48,18 +57,34 @@ const KV_TOKEN_ENV = "KV_REST_API_TOKEN";
 export const HOSTED_SUPPORT_POINTER = "Contact your Brandcode admin";
 const OPS_OWNER = "Brandcode Studio Ops";
 
+/**
+ * Fixed-window counter for every key in KEYS (all with the window in
+ * ARGV[1]), in one round trip. Returns { count1, ttl1, count2, ttl2, ... }.
+ */
 const REDIS_FIXED_WINDOW_SCRIPT = `
-local current = redis.call("INCR", KEYS[1])
-if current == 1 then
-  redis.call("PEXPIRE", KEYS[1], ARGV[1])
+local out = {}
+for i, key in ipairs(KEYS) do
+  local current = redis.call("INCR", key)
+  if current == 1 then
+    redis.call("PEXPIRE", key, ARGV[1])
+  end
+  local ttl = redis.call("PTTL", key)
+  if ttl < 0 then
+    redis.call("PEXPIRE", key, ARGV[1])
+    ttl = tonumber(ARGV[1])
+  end
+  out[#out + 1] = current
+  out[#out + 1] = ttl
 end
-local ttl = redis.call("PTTL", KEYS[1])
-if ttl < 0 then
-  redis.call("PEXPIRE", KEYS[1], ARGV[1])
-  ttl = tonumber(ARGV[1])
-end
-return { current, ttl }
+return out
 `;
+
+/** How long a failed durable store is skipped before it is tried again. */
+const DURABLE_STORE_COOLDOWN_MS = 30_000;
+/** At most one loud log line per failing store in this window. */
+const DURABLE_STORE_LOG_INTERVAL_MS = 60_000;
+/** Per-instance memory stores drop expired windows past this many buckets. */
+const MEMORY_STORE_MAX_BUCKETS = 10_000;
 
 export type HostedRateLimitError =
   | "rate_limit_store_unavailable"
@@ -69,6 +94,8 @@ export interface HostedRateLimitResult {
   allowed: boolean;
   snapshot: HostedRateLimitSnapshot;
   error?: HostedRateLimitError;
+  /** True when a failing durable store was replaced by per-instance memory. */
+  degraded?: boolean;
 }
 
 interface ResolvedRateLimitOptions {
@@ -85,6 +112,62 @@ interface ResolvedRateLimitOptions {
 
 let defaultMemoryStore: HostedRateLimitStore | null = null;
 let defaultRedisStore: HostedRateLimitStore | null = null;
+
+/**
+ * Per-durable-store companions, keyed by the store object so an injected
+ * store (tests, embedded callers) never shares state with another one.
+ */
+const ipMemoryStores = new WeakMap<HostedRateLimitStore, HostedRateLimitStore>();
+const fallbackMemoryStores = new WeakMap<
+  HostedRateLimitStore,
+  HostedRateLimitStore
+>();
+const durableRetryAt = new WeakMap<HostedRateLimitStore, number>();
+const durableLastLogAt = new WeakMap<HostedRateLimitStore, number>();
+
+function memoryCompanion(
+  map: WeakMap<HostedRateLimitStore, HostedRateLimitStore>,
+  store: HostedRateLimitStore,
+): HostedRateLimitStore {
+  if (store.mode === "in_process") return store;
+  let companion = map.get(store);
+  if (!companion) {
+    companion = createMemoryRateLimitStore();
+    map.set(store, companion);
+  }
+  return companion;
+}
+
+function durableStoreCoolingDown(
+  store: HostedRateLimitStore,
+  now: number,
+): boolean {
+  return (durableRetryAt.get(store) ?? 0) > now;
+}
+
+function noteDurableStoreFailure(
+  store: HostedRateLimitStore,
+  now: number,
+  err: unknown,
+): void {
+  durableRetryAt.set(store, now + DURABLE_STORE_COOLDOWN_MS);
+  const lastLog = durableLastLogAt.get(store);
+  if (lastLog !== undefined && now - lastLog < DURABLE_STORE_LOG_INTERVAL_MS) {
+    return;
+  }
+  durableLastLogAt.set(store, now);
+  console.error(
+    `[brandcode-mcp] durable rate-limit store failed; enforcing per-instance limits for ${DURABLE_STORE_COOLDOWN_MS / 1000}s before retrying: ${(err as Error)?.message ?? "unknown error"}`,
+  );
+}
+
+async function checkStoreKeys(
+  store: HostedRateLimitStore,
+  inputs: HostedRateLimitStoreInput[],
+): Promise<HostedRateLimitStoreResult[]> {
+  if (store.checkMany) return store.checkMany(inputs);
+  return Promise.all(inputs.map((input) => store.check(input)));
+}
 
 function positiveInt(value: string | undefined, fallback: number): number {
   if (!value) return fallback;
@@ -149,31 +232,59 @@ function ipRateLimitKey(input: { environment: string; ip: string }): string {
   ].join(":");
 }
 
-function createRedisRateLimitStore(input: {
+/**
+ * Durable store over Redis REST. `checkMany` counts several keys that share a
+ * window in one script call, so an authenticated request costs one round
+ * trip instead of one per budget. Exported for tests (fake `eval`).
+ */
+export function createRedisRateLimitStore(input: {
   redis: Pick<Redis, "eval">;
 }): HostedRateLimitStore {
-  return {
+  async function run(
+    inputs: HostedRateLimitStoreInput[],
+  ): Promise<HostedRateLimitStoreResult[]> {
+    const windowMs = inputs[0].windowMs;
+    const result = await input.redis.eval<string[], unknown>(
+      REDIS_FIXED_WINDOW_SCRIPT,
+      inputs.map((entry) => entry.key),
+      [String(windowMs)],
+    );
+    if (!Array.isArray(result) || result.length !== inputs.length * 2) {
+      throw new Error("unexpected rate-limit script result");
+    }
+    return inputs.map((entry, index) => {
+      const count = Number(result[index * 2]);
+      const ttl = Number(result[index * 2 + 1]);
+      if (!Number.isFinite(count)) {
+        throw new Error("unexpected rate-limit script result");
+      }
+      const ttlMs = Number.isFinite(ttl) ? Math.max(0, ttl) : entry.windowMs;
+      return { count, resetAt: entry.now + ttlMs };
+    });
+  }
+
+  const store: HostedRateLimitStore = {
     mode: "durable_shared",
     enforcement: "durable_shared_redis_fixed_window",
     source: "durable shared Redis REST",
     async check(
       checkInput: HostedRateLimitStoreInput,
     ): Promise<HostedRateLimitStoreResult> {
-      const result = await input.redis.eval<[string], [number, number]>(
-        REDIS_FIXED_WINDOW_SCRIPT,
-        [checkInput.key],
-        [String(checkInput.windowMs)],
+      const [result] = await run([checkInput]);
+      return result;
+    },
+    async checkMany(
+      inputs: HostedRateLimitStoreInput[],
+    ): Promise<HostedRateLimitStoreResult[]> {
+      if (inputs.length === 0) return [];
+      const sameWindow = inputs.every(
+        (entry) => entry.windowMs === inputs[0].windowMs,
       );
-      const [count, ttl] = Array.isArray(result) ? result : [0, 0];
-      const ttlMs = Number.isFinite(Number(ttl))
-        ? Math.max(0, Number(ttl))
-        : checkInput.windowMs;
-      return {
-        count: Number(count),
-        resetAt: checkInput.now + ttlMs,
-      };
+      if (!sameWindow) return Promise.all(inputs.map((entry) => store.check(entry)));
+      return run(inputs);
     },
   };
+  return store;
 }
 
 function defaultStore(
@@ -281,6 +392,17 @@ export function createMemoryRateLimitStore(): HostedRateLimitStore {
         ? { windowStart: input.now, count: 0 }
         : existing;
 
+      // Bound memory on long-lived instances (many distinct client IPs):
+      // drop finished windows, and start over if that is not enough.
+      if (!existing && buckets.size >= MEMORY_STORE_MAX_BUCKETS) {
+        for (const [key, value] of buckets) {
+          if (input.now >= value.windowStart + input.windowMs) {
+            buckets.delete(key);
+          }
+        }
+        if (buckets.size >= MEMORY_STORE_MAX_BUCKETS) buckets.clear();
+      }
+
       bucket.count += 1;
       buckets.set(input.key, bucket);
 
@@ -336,12 +458,16 @@ function activeSnapshot(input: {
   source: string;
   store: HostedRateLimitStore;
   global: HostedRateLimitWindowSnapshot | null;
+  /** The durable store failed and `store` is its per-instance stand-in. */
+  degraded?: boolean;
 }): HostedRateLimitSnapshot {
   const durable = input.store.mode === "durable_shared";
   return {
-    status: durable
-      ? "active_durable_shared"
-      : "active_pre_release_in_process",
+    status: input.degraded
+      ? "degraded_in_process"
+      : durable
+        ? "active_durable_shared"
+        : "active_pre_release_in_process",
     enforced: true,
     enforcement: input.store.enforcement,
     scope: "per_key_per_brand",
@@ -352,11 +478,14 @@ function activeSnapshot(input: {
     retry_after_seconds: input.retryAfterSeconds,
     release_gate: "blocked",
     blocker_owner: OPS_OWNER,
-    required_before_public_release:
-      durable
+    required_before_public_release: input.degraded
+      ? "Restore durable shared hosted rate-limit store availability; per-instance limits are standing in"
+      : durable
         ? "Capture command-backed hosted durable/shared rate-limit proof and explicit release approval before broad public release"
         : "Replace in-process pre-release enforcement with durable shared hosted rate-limit enforcement before broad public release",
-    source: `${input.source}; ${input.store.source}`,
+    source: input.degraded
+      ? `${input.source}; durable shared store unavailable, ${input.store.source} standing in`
+      : `${input.source}; ${input.store.source}`,
     global: input.global,
   };
 }
@@ -434,40 +563,43 @@ export async function checkHostedRateLimit(input: {
     keyId: input.auth.keyId,
   });
 
+  const checks: HostedRateLimitStoreInput[] = [
+    {
+      key: slugKey,
+      maxRequests: options.maxRequests,
+      windowMs: options.windowMs,
+      now,
+    },
+    {
+      key: globalKey,
+      maxRequests: options.globalMaxRequests,
+      windowMs: options.windowMs,
+      now,
+    },
+  ];
+
+  // A durable store that just failed is skipped for a short cool-down; while
+  // it is down, both budgets are enforced per instance instead of refusing
+  // every request.
+  let activeStore = store;
+  let degraded = false;
+  if (store.mode === "durable_shared" && durableStoreCoolingDown(store, now)) {
+    activeStore = memoryCompanion(fallbackMemoryStores, store);
+    degraded = true;
+  }
+
   let slugResult: HostedRateLimitStoreResult;
   let globalResult: HostedRateLimitStoreResult;
   try {
-    [slugResult, globalResult] = await Promise.all([
-      store.check({
-        key: slugKey,
-        maxRequests: options.maxRequests,
-        windowMs: options.windowMs,
-        now,
-      }),
-      store.check({
-        key: globalKey,
-        maxRequests: options.globalMaxRequests,
-        windowMs: options.windowMs,
-        now,
-      }),
-    ]);
+    [slugResult, globalResult] = await checkStoreKeys(activeStore, checks);
   } catch (err) {
-    if (store.mode === "durable_shared") {
-      console.error(
-        `[brandcode-mcp] durable rate-limit store failed: ${(err as Error)?.message ?? "unknown error"}`,
-      );
-      return {
-        allowed: false,
-        error: "rate_limit_store_unavailable",
-        snapshot: unavailableSnapshot({
-          maxRequests: options.maxRequests,
-          windowMs: options.windowMs,
-          source: options.source,
-          store,
-        }),
-      };
+    if (activeStore.mode !== "durable_shared") {
+      throw new Error("Hosted rate-limit store failed");
     }
-    throw new Error("Hosted rate-limit store failed");
+    noteDurableStoreFailure(store, now, err);
+    activeStore = memoryCompanion(fallbackMemoryStores, store);
+    degraded = true;
+    [slugResult, globalResult] = await checkStoreKeys(activeStore, checks);
   }
 
   const slugAllowed = slugResult.count <= options.maxRequests;
@@ -492,6 +624,7 @@ export async function checkHostedRateLimit(input: {
 
   return {
     allowed,
+    ...(degraded ? { degraded: true } : {}),
     snapshot: activeSnapshot({
       limit: options.maxRequests,
       // Headers advertise the tighter of the two budgets.
@@ -503,8 +636,9 @@ export async function checkHostedRateLimit(input: {
           : slugResult.resetAt,
       retryAfterSeconds,
       source: options.source,
-      store,
+      store: activeStore,
       global,
+      degraded,
     }),
   };
 }
@@ -520,6 +654,11 @@ export interface HostedIpRateLimitResult {
  * Pre-auth per-client-IP budget. Runs before any bearer validation so a
  * single source cannot drive unbounded UCS key-validation calls. The budget
  * is deliberately generous (default 300/min) so NAT'd teams are unaffected.
+ *
+ * Counted in per-instance memory even when a durable store is configured, so
+ * unauthenticated traffic never spends shared-store commands and a shared
+ * store outage cannot refuse requests before they reach key validation.
+ * Production without a configured durable store still refuses here.
  */
 export async function checkHostedIpRateLimit(input: {
   ip: string;
@@ -530,8 +669,7 @@ export async function checkHostedIpRateLimit(input: {
   if (!options.enabled) {
     return { allowed: true, window: null, retryAfterSeconds: null };
   }
-  const store = options.store;
-  if (!store) {
+  if (!options.store) {
     return {
       allowed: false,
       error: "rate_limit_store_misconfigured",
@@ -539,29 +677,14 @@ export async function checkHostedIpRateLimit(input: {
       retryAfterSeconds: null,
     };
   }
+  const store = memoryCompanion(ipMemoryStores, options.store);
   const now = options.now();
-  let result: HostedRateLimitStoreResult;
-  try {
-    result = await store.check({
-      key: ipRateLimitKey({ environment: input.environment, ip: input.ip }),
-      maxRequests: options.ipMaxRequests,
-      windowMs: options.windowMs,
-      now,
-    });
-  } catch (err) {
-    if (store.mode === "durable_shared") {
-      console.error(
-        `[brandcode-mcp] durable rate-limit store failed (ip budget): ${(err as Error)?.message ?? "unknown error"}`,
-      );
-      return {
-        allowed: false,
-        error: "rate_limit_store_unavailable",
-        window: null,
-        retryAfterSeconds: null,
-      };
-    }
-    throw new Error("Hosted rate-limit store failed");
-  }
+  const result = await store.check({
+    key: ipRateLimitKey({ environment: input.environment, ip: input.ip }),
+    maxRequests: options.ipMaxRequests,
+    windowMs: options.windowMs,
+    now,
+  });
   const allowed = result.count <= options.ipMaxRequests;
   return {
     allowed,

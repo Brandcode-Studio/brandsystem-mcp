@@ -87,8 +87,15 @@ public listing changes.
   `BRANDCODE_MCP_RATE_LIMIT_WINDOW_SECONDS`.
 - The limiter returns `429 rate_limited`, `retry-after`, and `x-ratelimit-*`
   headers when exceeded.
-- If the durable shared store is configured but unavailable, the hosted router
-  fails closed with `503 rate_limit_unavailable` before MCP tool dispatch.
+- If the durable shared store is not configured in production, the hosted
+  router refuses with `503 rate_limit_unavailable` before MCP tool dispatch.
+- If the durable shared store is configured but fails at runtime (outage,
+  plan quota, timeout), the per-key budgets fall back to per-instance memory
+  for a 30-second cool-down before the store is tried again, `brand_status`
+  reports `degraded_in_process`, and the failure is logged (at most once a
+  minute). Requests keep being served under per-instance limits.
+- The pre-auth per-client-IP budget is always counted in per-instance memory,
+  so unauthenticated traffic never spends shared-store commands.
 - M001-L20 completed hosted Redis/KV proof on the staging route. This is
   command-backed pre-release proof, not public release approval.
 - Pre-release abuse response owner: Brandcode Studio Ops.
