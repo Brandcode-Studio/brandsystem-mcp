@@ -185,8 +185,8 @@ describe("JSON-RPC batch rejection", () => {
     const body = (await res.json()) as Record<string, any>;
     expect(body.id).toBe(7);
     expect(body.result?.isError).not.toBe(true);
-    expect(store.buckets!.get("brandcode:mcp:rate-limit:staging:acme:key-acme-read")?.count).toBe(1);
-    expect(store.buckets!.get("brandcode:mcp:rate-limit-global:staging:key-acme-read")?.count).toBe(1);
+    expect(store.buckets!.get("brandcode:mcp:rate-limit:staging:acme:{key-acme-read}")?.count).toBe(1);
+    expect(store.buckets!.get("brandcode:mcp:rate-limit-global:staging:{key-acme-read}")?.count).toBe(1);
     await flushTelemetry();
     // Exactly one telemetry POST for the one tool call.
     const telemetry = fetchMock.mock.calls.filter(([url]) =>

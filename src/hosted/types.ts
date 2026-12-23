@@ -188,6 +188,13 @@ export interface HostedRateLimitStore {
   check: (
     input: HostedRateLimitStoreInput,
   ) => Promise<HostedRateLimitStoreResult>;
+  /**
+   * Optional: count several keys in one store call (results in input order).
+   * Stores without it get one `check` per key.
+   */
+  checkMany?: (
+    inputs: HostedRateLimitStoreInput[],
+  ) => Promise<HostedRateLimitStoreResult[]>;
   buckets?: Map<string, HostedRateLimitBucket>;
 }
 
@@ -212,6 +219,7 @@ export interface HostedRateLimitSnapshot {
   status:
     | "active_pre_release_in_process"
     | "active_durable_shared"
+    | "degraded_in_process"
     | "unavailable"
     | "disabled";
   enforced: boolean;
