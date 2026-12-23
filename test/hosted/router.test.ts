@@ -299,8 +299,8 @@ describe("handleHostedRequest — MCP protocol dispatch", () => {
     // The pre-auth IP budget is per-instance memory: only the two per-key
     // budgets reach the shared store.
     expect(seenKeys).toEqual([
-      "brandcode:mcp:rate-limit:staging:acme:bck_test_acme_re",
-      "brandcode:mcp:rate-limit-global:staging:bck_test_acme_re",
+      "brandcode:mcp:rate-limit:staging:acme:{bck_test_acme_re}",
+      "brandcode:mcp:rate-limit-global:staging:{bck_test_acme_re}",
     ]);
   });
 

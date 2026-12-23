@@ -4,7 +4,9 @@ import {
   checkHostedRateLimit,
   clientIpFromHeaders,
   createMemoryRateLimitStore,
+  classifyStoreError,
   createRedisRateLimitStore,
+  ipBudgetSubject,
 } from "../../src/hosted/rate-limit.js";
 import type {
   BrandcodeMcpAuthInfo,
@@ -266,16 +268,129 @@ describe("durable store failure", () => {
     expect(storeLogs).toHaveLength(2);
   });
 
-  it("keeps the IP budget off the durable store", async () => {
-    const calls = { count: 0 };
-    const store = failingStore(calls);
-    const result = await checkHostedIpRateLimit({
-      ip: "198.51.100.9",
-      environment: "production",
+  it("refuses when the store rejects its credentials or script", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const message of [
+      "WRONGPASS invalid or missing auth token",
+      "Unauthorized",
+      "ERR Error running script (call to f_x): user_script:3: bad",
+      "CROSSSLOT Keys in request don't hash to the same slot",
+    ]) {
+      const store: HostedRateLimitStore = {
+        mode: "durable_shared",
+        enforcement: "durable_shared_redis_fixed_window",
+        source: "durable shared test store",
+        check: async () => {
+          throw new Error(message);
+        },
+      };
+      const result = await checkHostedRateLimit({
+        slug: "acme",
+        auth: auth({ environment: "production" }),
+        options: { store, now: () => T0 },
+      });
+      expect(result.allowed, message).toBe(false);
+      expect(result.error, message).toBe("rate_limit_store_misconfigured");
+      expectNoOpsLeak(result.snapshot);
+    }
+  });
+
+  it("classifies quota, network and timeout errors as temporary", () => {
+    for (const message of [
+      "ERR max requests limit exceeded. Limit: 500000, Usage: 500001",
+      "fetch failed",
+      "The operation was aborted due to timeout",
+      "Exhausted all retries",
+    ]) {
+      expect(classifyStoreError(new Error(message)), message).toBe("unavailable");
+    }
+  });
+
+  it("logs no request body (keys) from the store's error", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const store: HostedRateLimitStore = {
+      mode: "durable_shared",
+      enforcement: "durable_shared_redis_fixed_window",
+      source: "durable shared test store",
+      check: async () => {
+        throw new Error(
+          'ERR max requests limit exceeded, command was: ["evalsha","x","2","brandcode:mcp:rate-limit:production:acme:{bck_live_secretpfx}"]',
+        );
+      },
+    };
+    await checkHostedRateLimit({
+      slug: "acme",
+      auth: auth({ environment: "production" }),
       options: { store, now: () => T0 },
     });
-    expect(result.allowed).toBe(true);
-    expect(result.error).toBeUndefined();
+    const logged = errors.mock.calls.map(([line]) => String(line)).join("\n");
+    expect(logged).toContain("max requests limit exceeded");
+    expect(logged).not.toContain("bck_live_secretpfx");
+  });
+
+  it("lets one request probe a recovering store while the rest stay on memory", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let failing = true;
+    let calls = 0;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const store: HostedRateLimitStore = {
+      mode: "durable_shared",
+      enforcement: "durable_shared_redis_fixed_window",
+      source: "durable shared test store",
+      check: async (input) => {
+        calls += 1;
+        if (failing) throw new Error("fetch failed");
+        await gate;
+        return { count: 1, resetAt: input.now + input.windowMs };
+      },
+    };
+    let now = T0;
+    const options = { store, now: () => now };
+    const key = auth({ environment: "production" });
+    await checkHostedRateLimit({ slug: "acme", auth: key, options });
+
+    failing = false;
+    now = T0 + 31_000;
+    const callsBefore = calls;
+    const probe = checkHostedRateLimit({ slug: "acme", auth: key, options });
+    const others = await Promise.all([
+      checkHostedRateLimit({ slug: "acme", auth: key, options }),
+      checkHostedRateLimit({ slug: "acme", auth: key, options }),
+    ]);
+    expect(others.map((r) => r.snapshot.status)).toEqual([
+      "degraded_in_process",
+      "degraded_in_process",
+    ]);
+    release();
+    const probed = await probe;
+    expect(probed.snapshot.status).toBe("active_durable_shared");
+    // Only the probe reached the store (one call per budget).
+    expect(calls - callsBefore).toBe(2);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("durable rate-limit store recovered after 31s"),
+    );
+  });
+
+  it("keeps the IP budget off the durable store, and still enforces it", async () => {
+    const calls = { count: 0 };
+    const store = failingStore(calls);
+    const check = () =>
+      checkHostedIpRateLimit({
+        ip: "198.51.100.9",
+        environment: "production",
+        options: { store, now: () => T0, ipMaxRequests: 2 },
+      });
+    const first = await check();
+    expect(first.allowed).toBe(true);
+    expect(first.error).toBeUndefined();
+    expect((await check()).allowed).toBe(true);
+    const denied = await check();
+    expect(denied.allowed).toBe(false);
+    expect(denied.retryAfterSeconds).toBe(60);
     expect(calls.count).toBe(0);
   });
 });
@@ -298,8 +413,8 @@ describe("Redis store", () => {
     });
     expect(evalCalls).toHaveLength(1);
     expect(evalCalls[0].keys).toEqual([
-      "brandcode:mcp:rate-limit:production:acme:key-one",
-      "brandcode:mcp:rate-limit-global:production:key-one",
+      "brandcode:mcp:rate-limit:production:acme:{key-one}",
+      "brandcode:mcp:rate-limit-global:production:{key-one}",
     ]);
     expect(evalCalls[0].args).toEqual(["60000"]);
     expect(result.snapshot.status).toBe("active_durable_shared");
@@ -307,7 +422,7 @@ describe("Redis store", () => {
     expect(result.snapshot.global?.remaining).toBe(113);
   });
 
-  it("treats a malformed script result as a store failure", async () => {
+  it("refuses on a malformed script result instead of degrading", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const store = createRedisRateLimitStore({
       redis: { eval: (async () => "OK") as never },
@@ -317,8 +432,9 @@ describe("Redis store", () => {
       auth: auth({ environment: "production" }),
       options: { store, now: () => 1_800_000_000_000 },
     });
-    expect(result.degraded).toBe(true);
-    expect(result.snapshot.status).toBe("degraded_in_process");
+    expect(result.allowed).toBe(false);
+    expect(result.error).toBe("rate_limit_store_misconfigured");
+    expect(result.degraded).toBeUndefined();
   });
 });
 
@@ -332,6 +448,54 @@ describe("memory store bounds", () => {
     expect(store.buckets!.size).toBe(10_000);
     await store.check({ key: "late", maxRequests: 1, windowMs: 1_000, now: t0 + 1_000 });
     expect(store.buckets!.size).toBe(1);
+  });
+
+  it("never drops live counters: new keys share an overflow bucket when full", async () => {
+    const store = createMemoryRateLimitStore();
+    const t0 = 1_800_000_000_000;
+    const check = (key: string, now = t0) =>
+      store.check({ key, maxRequests: 2, windowMs: 60_000, now });
+    await check("attacker");
+    await check("attacker");
+    for (let i = 0; i < 9_999; i += 1) await check(`flood-${i}`, t0 + 10);
+    expect(store.buckets!.size).toBe(10_000);
+
+    // A flood of new keys cannot reset the attacker's live window.
+    const third = await check("attacker", t0 + 20);
+    expect(third.count).toBe(3);
+
+    // New keys share one bucket while every window is still live.
+    const a = await check("new-a", t0 + 20);
+    const b = await check("new-b", t0 + 20);
+    expect(a.count).toBe(1);
+    expect(b.count).toBe(2);
+    expect(store.buckets!.has("new-a")).toBe(false);
+    expect(store.buckets!.size).toBe(10_001);
+  });
+});
+
+describe("ipBudgetSubject", () => {
+  it("counts IPv4 as is and IPv6 by its /64", () => {
+    expect(ipBudgetSubject("198.51.100.7")).toBe("198.51.100.7");
+    expect(ipBudgetSubject("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2::/64");
+    expect(ipBudgetSubject("2001:0DB8:0001:0002:ffff:ffff:ffff:ffff")).toBe(
+      "2001:db8:1:2::/64",
+    );
+    expect(ipBudgetSubject("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(ipBudgetSubject("::1")).toBe("0:0:0:0::/64");
+    expect(ipBudgetSubject("::ffff:198.51.100.7")).toBe("198.51.100.7");
+    expect(ipBudgetSubject("unknown")).toBe("unknown");
+    expect(ipBudgetSubject("1:2:3")).toBe("1:2:3");
+  });
+
+  it("puts every address in one /64 into one IP budget", async () => {
+    const store = createMemoryRateLimitStore();
+    const options = { ipMaxRequests: 1, windowMs: 60_000, now: () => 1_800_000_000_000, store };
+    const check = (ip: string) =>
+      checkHostedIpRateLimit({ ip, environment: "staging", options });
+    expect((await check("2001:db8:1:2::1")).allowed).toBe(true);
+    expect((await check("2001:db8:1:2::2")).allowed).toBe(false);
+    expect((await check("2001:db8:1:3::1")).allowed).toBe(true);
   });
 });
 

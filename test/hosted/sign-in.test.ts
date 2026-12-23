@@ -258,6 +258,31 @@ describe("discovery", () => {
     });
   });
 
+  it("keeps serving the document while the shared rate-limit store is down", async () => {
+    let storeCalls = 0;
+    const res = await handleHostedRequest(
+      new Request(`${ORIGIN}/.well-known/oauth-protected-resource/acme`),
+      {
+        ...routerOptions(signInOptions(undefined, { brands: ["acme"] })),
+        rateLimit: {
+          store: {
+            mode: "durable_shared",
+            enforcement: "durable_shared_redis_fixed_window",
+            source: "durable shared test store",
+            check: async () => {
+              storeCalls += 1;
+              throw new Error("ERR max requests limit exceeded");
+            },
+          },
+        },
+      },
+    );
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { resource: string }).resource).toBe(`${ORIGIN}/acme`);
+    // Discovery is pre-auth: only the per-instance IP budget applies.
+    expect(storeCalls).toBe(0);
+  });
+
   it("answers 404 for any other brand or path", async () => {
     for (const path of [
       "/.well-known/oauth-protected-resource/acme",
