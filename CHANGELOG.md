@@ -21,6 +21,7 @@
 
 ### Fixed
 
+- **Connected clients no longer loop on a GET event stream.** The hosted MCP answered an MCP client's standalone `GET` (`Accept: text/event-stream`) with `200` and a stream that closed at once, since each request gets its own short-lived server. MCP clients reconnect a GET stream that ends, about once a second, for as long as they stay connected, and every reconnect cost key validation and three rate-limit store calls. One connected client could spend roughly 400,000 store commands a day. The router now answers such a GET with `405` (`Allow: POST`) before rate limiting and auth, which the MCP spec defines as "no event stream at this endpoint", and clients stop asking. A plain GET without that `Accept` header still gets the auth answer.
 - **The local Node entry accepts the split service tokens.** `bin/brandcode-mcp.mjs` (through `src/index-http.ts`) read only `BRANDCODE_MCP_SERVICE_TOKEN`, so a local server set up like a hosted deployment, with `BRANDCODE_MCP_READ_SERVICE_TOKEN` and `BRANDCODE_MCP_WRITE_SERVICE_TOKEN`, refused to start. It now uses the same reader as the hosted entry and passes both audiences to the router; the legacy single token still fills a missing one.
 
 ## 0.18.1 (2026-11-20)

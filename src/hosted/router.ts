@@ -2,7 +2,8 @@
  * Web Standard Request → Response router for the hosted Brandcode MCP.
  *
  * Request pipeline (each step runs only if the previous one passed):
- *   1. Extract the slug from the URL path (`/{slug}` or `/{slug}/...`)
+ *   1. Extract the slug from the URL path (`/{slug}` or `/{slug}/...`); a GET
+ *      asking for an event stream gets 405 here (see isEventStreamGet)
  *   2. Per-client-IP rate limit (pre-auth, so unauthenticated traffic cannot
  *      drive unbounded UCS key-validation calls)
  *   3. Authorize the bearer token against that slug (strict key format →
@@ -240,6 +241,23 @@ async function protectedResourceMetadataResponse(
   });
 }
 
+/**
+ * A GET that opens the MCP standalone event stream (Streamable HTTP: the
+ * client asks for `text/event-stream`). This server is stateless, one server
+ * per request, so a stream it opened would close at once, and MCP clients
+ * reconnect a GET stream that ends, about once a second, for as long as they
+ * stay connected. Each reconnect cost key validation and rate-limit store
+ * commands. The spec's answer for "no event stream here" is 405, which
+ * clients accept and stop asking. A plain GET (a probe, a browser) is not
+ * matched and still gets the auth answer.
+ */
+function isEventStreamGet(request: Request): boolean {
+  if (request.method !== "GET") return false;
+  return (request.headers.get("accept") ?? "")
+    .toLowerCase()
+    .includes("text/event-stream");
+}
+
 export async function handleHostedRequest(
   request: Request,
   options: RouterOptions,
@@ -271,6 +289,21 @@ export async function handleHostedRequest(
       message:
         "Expected URL shape /{slug} — slug must be lowercase alphanumeric",
     });
+  }
+
+  // No standalone event stream: answered before rate limiting and auth, so a
+  // client asking for one costs nothing and stops asking.
+  if (isEventStreamGet(request)) {
+    return jsonError(
+      405,
+      {
+        error: "method_not_allowed",
+        message:
+          "This server does not offer a GET event stream. Send JSON-RPC requests with POST.",
+        slug,
+      },
+      { allow: "POST" },
+    );
   }
 
   // Pre-auth per-IP budget: bounds how much UCS validation work any single
