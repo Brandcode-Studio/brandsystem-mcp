@@ -1,4 +1,20 @@
 {
   "$comment": "Temporarily accepted advisories for scripts/audit-gate.mjs. Each entry needs ghsa, reason, and expires (YYYY-MM-DD). Expired entries and entries that no longer match an advisory fail the gate, so this list cannot rot.",
-  "entries": []
+  "entries": [
+    {
+      "ghsa": "GHSA-42h4-gpjh-8xhf",
+      "reason": "Transitive through cheerio 1.2.0 (latest release), which requires domutils ^3; the patched release is domutils 4.1.x. Forced overrides fail: cheerio-select 2.1.0 needs css-select 5, which needs domutils 3. Upstream cheerio and cheerio-select main already use the patched majors (unreleased as of 2026-12-23), so the fix is a cheerio bump once they release. Impact is excessive CPU when parsing hostile HTML during local site extraction; no hosted code path reaches cheerio.",
+      "expires": "2027-01-22"
+    },
+    {
+      "ghsa": "GHSA-67qx-9g9r-35qr",
+      "reason": "Transitive through cheerio 1.2.0 (latest release), which requires domutils ^3; the patched release is domutils 4.1.x. Forced overrides fail: cheerio-select 2.1.0 needs css-select 5, which needs domutils 3. Upstream cheerio and cheerio-select main already use the patched majors (unreleased as of 2026-12-23), so the fix is a cheerio bump once they release. Impact is excessive CPU when parsing hostile HTML during local site extraction; no hosted code path reaches cheerio.",
+      "expires": "2027-01-22"
+    },
+    {
+      "ghsa": "GHSA-wp8c-jm64-5g84",
+      "reason": "Transitive through cheerio 1.2.0 (latest release), which requires parse5 ^7; the patched release is parse5 8.1.1. Forced overrides fail: cheerio-select 2.1.0 needs css-select 5, which needs domutils 3. Upstream cheerio and cheerio-select main already use the patched majors (unreleased as of 2026-12-23), so the fix is a cheerio bump once they release. Impact is excessive CPU when parsing hostile HTML during local site extraction; no hosted code path reaches cheerio.",
+      "expires": "2027-01-22"
+    }
+  ]
 }
