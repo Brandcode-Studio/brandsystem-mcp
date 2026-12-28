@@ -12,6 +12,7 @@
  * redacted, whitespace flattened, length capped, prose visibly quoted, and an
  * explicit data-not-instructions notice on the response.
  */
+import type { TasteGuidanceItem } from "../connectors/brandcode/taste-guidance.js";
 import { fenceUntrusted } from "../lib/untrusted-text.js";
 
 export const TASTE_GUIDANCE_UNTRUSTED_NOTICE =
@@ -104,6 +105,27 @@ export function compactTasteScope(scope: {
     ...(reach ? { reach } : {}),
     ...(workstream ? { workstream } : {}),
     ...(template ? { template } : {}),
+  };
+}
+
+/**
+ * One approved item for brand_runtime. Directive, reason, and provenance are
+ * caller-authored (capture_taste), so they are cleaned, capped, and quoted as
+ * data exactly as brand_search and brand_check return them.
+ */
+export function compactTasteItem(
+  item: TasteGuidanceItem,
+  textMax: number = TASTE_TEXT_MAX.directive,
+) {
+  return {
+    id: cleanTasteText(item.id, TASTE_TEXT_MAX.label),
+    directive: fenceTasteText(item.directive, textMax),
+    polarity: item.polarity,
+    reason: fenceTasteText(item.reason, textMax),
+    scope: compactTasteScope(item.scope),
+    provenance: fenceTasteText(item.provenance, TASTE_TEXT_MAX.provenance),
+    reviewed_at: cleanTasteText(item.reviewedAt, TASTE_TEXT_MAX.label),
+    canonical_mutation: false,
   };
 }
 

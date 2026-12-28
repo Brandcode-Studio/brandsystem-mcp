@@ -2,7 +2,8 @@
  * brand_runtime slice='rules': one section of a brand's compiled working rules
  * per call, read from the UCS rules route with the hosted service token. Not a
  * new tool — the hosted surface stays locked (see registrations.test.ts).
- * The internal process docs are in runtime-rules-process.test.ts.
+ * The internal process docs and the approved captures not compiled yet are in
+ * runtime-rules-process.test.ts and runtime-rules-captures.test.ts.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -139,9 +140,12 @@ describe("rules slice — surface", () => {
       buildHostedRulesUrl({ ...base, section: "workstream", id: "editorial", part: "diagrams" }).toString(),
     ).toBe("https://www.brandcode.studio/api/brand/hosted/acme/rules?section=workstream&id=editorial&part=diagrams");
     expect(() => buildHostedRulesUrl({ ...base, section: "workstream", id: "../secrets" })).toThrow();
-    expect(() =>
-      buildHostedRulesUrl({ ...base, section: "source" as unknown as "index" }),
-    ).toThrow();
+    // approved-captures is composed on this server; the route never hears of it.
+    for (const section of ["source", "approved-captures"]) {
+      expect(() =>
+        buildHostedRulesUrl({ ...base, section: section as unknown as "index" }),
+      ).toThrow();
+    }
     expect(() =>
       buildHostedRulesUrl({ ...base, section: "process", workstream: "../secrets" }),
     ).toThrow();
@@ -578,6 +582,7 @@ describe("rules slice — absent sections and bad selectors", () => {
       { section: "process", part: "1" },
       { section: "process", id: "runbook", workstream: "editorial" },
       { section: "workstreams", workstream: "editorial" },
+      { section: "approved-captures", id: "feedback_x" },
     ]) {
       const json = await rules(client, args);
       expect(json.error, JSON.stringify(args)).toBe("invalid_arguments");

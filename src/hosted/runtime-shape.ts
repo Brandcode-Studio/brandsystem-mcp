@@ -75,6 +75,9 @@ export const VOICE_RUNTIME_MAX_CHARS = 46_000;
 /** Taste guidance items the voice slice keeps before it shortens any text. */
 const VOICE_TASTE_GUIDANCE_FLOOR = 4;
 
+/** Where the approved taste guidance a slice left out can be read. */
+export const OMITTED_TASTE_GUIDANCE_RETRIEVE_WITH =
+  "brand_runtime slice='rules': section='approved-captures' has every approved item not compiled yet, section='memory-index' lists the compiled ones; or brand_search with a query naming the artifact or surface";
 
 /** Compact voice carried by `full`, which points to `voice` for the whole text. */
 const VERBAL_IDENTITY_LIMIT = 1500;
@@ -855,6 +858,8 @@ export function fitVoiceSlice(slice: Rec, maxChars = VOICE_RUNTIME_MAX_CHARS): R
   const out: Rec = { ...slice };
   const taste = isRecord(out.taste_guidance) ? out.taste_guidance : null;
   const items = taste && Array.isArray(taste.guidance) ? taste.guidance : [];
+  const alreadyOmitted =
+    typeof taste?.guidance_omitted === "number" ? taste.guidance_omitted : 0;
   if (taste && items.length > VOICE_TASTE_GUIDANCE_FLOOR) {
     let keep = items.length;
     while (keep > VOICE_TASTE_GUIDANCE_FLOOR && size > maxChars) {
@@ -862,9 +867,8 @@ export function fitVoiceSlice(slice: Rec, maxChars = VOICE_RUNTIME_MAX_CHARS): R
       out.taste_guidance = {
         ...taste,
         guidance: items.slice(0, keep),
-        guidance_omitted: items.length - keep,
-        omitted_guidance_retrieve_with:
-          "brand_search with a query naming the artifact or surface (returns matching approved taste guidance)",
+        guidance_omitted: alreadyOmitted + items.length - keep,
+        omitted_guidance_retrieve_with: OMITTED_TASTE_GUIDANCE_RETRIEVE_WITH,
       };
       size = JSON.stringify(out).length;
     }

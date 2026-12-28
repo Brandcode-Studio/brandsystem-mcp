@@ -25,8 +25,8 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 /** UCS answers are at most ~40k characters of content; anything far larger is not a rules answer. */
 const MAX_BODY_CHARS = 512_000;
 
-/** Closed section selector, in the order an agent should read them. */
-export const RULES_SECTIONS = [
+/** The sections Studio's rules route serves, in the order an agent should read them. */
+const UPSTREAM_RULES_SECTIONS = [
   "index",
   "workstreams",
   "workstream",
@@ -37,6 +37,13 @@ export const RULES_SECTIONS = [
   "memory",
   "process",
 ] as const;
+export type UpstreamRulesSection = (typeof UPSTREAM_RULES_SECTIONS)[number];
+
+/**
+ * Closed section selector of brand_runtime slice='rules'. approved-captures
+ * is composed on this server (see approved-captures.ts), never sent upstream.
+ */
+export const RULES_SECTIONS = [...UPSTREAM_RULES_SECTIONS, "approved-captures"] as const;
 export type RulesSection = (typeof RULES_SECTIONS)[number];
 
 /** Workstream ids, memory ids, process doc ids, and parts. */
@@ -82,7 +89,7 @@ export interface FetchHostedRulesOptions {
    */
   ucsServiceToken: string;
   slug: string;
-  section: RulesSection;
+  section: UpstreamRulesSection;
   id?: string;
   part?: string;
   /** section=process without an id: only this workstream's docs. */
@@ -99,7 +106,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 }
 
 export function buildHostedRulesUrl(opts: FetchHostedRulesOptions): URL {
-  if (!(RULES_SECTIONS as readonly string[]).includes(opts.section)) {
+  if (!(UPSTREAM_RULES_SECTIONS as readonly string[]).includes(opts.section)) {
     throw new RulesUpstreamError(400, "invalid_section", "Unknown rules section");
   }
   for (const value of [opts.id, opts.part, opts.workstream]) {

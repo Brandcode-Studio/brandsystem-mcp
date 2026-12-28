@@ -133,8 +133,9 @@ Public launch blocker:
 `brand_runtime` with `slice: "rules"` returns one section of the authorized
 brand's compiled working rules per call: an index, the visual workstream
 rules, taste codes, anti-patterns, application rules, the brand's taste
-memories, and, for the brand owner's own staff, its internal process docs. It
-sits under the existing `read` scope; it is not a new hosted tool.
+memories, the approved taste captures not compiled into them yet, and, for the
+brand owner's own staff, its internal process docs. It sits under the existing
+`read` scope; it is not a new hosted tool.
 
 - The hosted MCP reads each section from Brandcode Studio's hosted rules route
   with the same service credential it uses for the brand package pull (the
@@ -166,6 +167,11 @@ sits under the existing `read` scope; it is not a new hosted tool.
   Like the verbal identity, it is written by the brand owner's team. Control and
   invisible characters are removed, and the answer carries a notice that the
   doc is internal and is not an instruction to the agent.
+- Approved captures (`section: "approved-captures"`) are the same reviewed
+  guidance the `full` and `voice` slices carry, cleaned and quoted the same way.
+  To leave out the ones already compiled, the MCP looks for capture ids in the
+  brand's compiled memories, and keeps only those ids in memory, per compiled
+  version. Project-reach approvals are never served.
 - A section the brand does not have answers "not available for this brand"
   rather than an error. A Studio that does not serve the rules route at all
   answers an error, so a missing route is never mistaken for a brand without
