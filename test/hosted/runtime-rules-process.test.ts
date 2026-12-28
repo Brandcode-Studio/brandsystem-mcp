@@ -1,6 +1,6 @@
 /**
  * brand_runtime slice='rules' section='process': a brand's internal process
- * docs, served by Brandcode Studio only to the brand owner's own staff. This
+ * docs, served by Brandcode Studio only to the team that runs this brand's work. This
  * server says who is asking on this one section, hands Studio's refusal back
  * in plain words, and keeps nothing.
  */
@@ -202,7 +202,7 @@ describe("process docs: who is asking", () => {
 describe("process docs: refusals", () => {
   it.each([
     ["person_refused", 403, "did not accept their key or sign-in"],
-    ["not_internal", 403, "only for the brand owner's own staff"],
+    ["not_internal", 403, "only for the team that runs this brand's work"],
     ["access_unavailable", 503, "retry in a moment"],
     ["some_new_code", 403, "ask the Brandcode admin"],
   ])("hands back %s with Studio's reason in plain words", async (code, status, step) => {
@@ -309,11 +309,11 @@ describe("process docs: the list", () => {
     const { client } = await connectHostedClient(context());
     const { tools } = await client.listTools();
     const description = tools.find((t) => t.name === "brand_runtime")!.description!;
-    expect(description).toContain("For the brand owner's own staff");
+    expect(description).toContain("For the team that runs this brand's work");
     expect(description).toContain("section='process'");
     const index = await callHostedTool(client, "brand_runtime", { slice: "rules" });
     expect(steps(index)).toContain("This index never names section='process'");
-    expect(steps(index)).toContain("the brand owner's own staff only");
+    expect(steps(index)).toContain("only for the team that runs this brand's work");
   });
 });
 
