@@ -2,6 +2,7 @@
  * brand_runtime slice='rules': one section of a brand's compiled working rules
  * per call, read from the UCS rules route with the hosted service token. Not a
  * new tool — the hosted surface stays locked (see registrations.test.ts).
+ * The internal process docs are in runtime-rules-process.test.ts.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -140,6 +141,9 @@ describe("rules slice — surface", () => {
     expect(() => buildHostedRulesUrl({ ...base, section: "workstream", id: "../secrets" })).toThrow();
     expect(() =>
       buildHostedRulesUrl({ ...base, section: "source" as unknown as "index" }),
+    ).toThrow();
+    expect(() =>
+      buildHostedRulesUrl({ ...base, section: "process", workstream: "../secrets" }),
     ).toThrow();
   });
 });
@@ -571,6 +575,9 @@ describe("rules slice — absent sections and bad selectors", () => {
       { section: "memory", id: "feedback_x", part: "body" },
       { section: "taste-codes", part: "a" },
       { section: "workstreams", id: "editorial" },
+      { section: "process", part: "1" },
+      { section: "process", id: "runbook", workstream: "editorial" },
+      { section: "workstreams", workstream: "editorial" },
     ]) {
       const json = await rules(client, args);
       expect(json.error, JSON.stringify(args)).toBe("invalid_arguments");

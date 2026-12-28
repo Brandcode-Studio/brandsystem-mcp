@@ -17,9 +17,9 @@
  * authenticated /api/brand/{slug}/runtime/... routes itself; nothing in this
  * package calls those.
  *
- * The person's own key is forwarded in PERSON_KEY_HEADER to taste capture and
- * taste review only, so Brandcode Studio can check who is capturing or
- * deciding. The hosted tools pass it only when Studio's key store validated
+ * The person's own key is forwarded in PERSON_KEY_HEADER to taste capture,
+ * taste review, and the rules route's internal process docs (rules-fetcher.ts)
+ * only, so Brandcode Studio can check who is capturing, deciding, or reading. The hosted tools pass it only when Studio's key store validated
  * the key (studioPersonKey in src/hosted/auth.ts). Brandcode Studio makes
  * every authority decision; this client only carries the credentials and
  * hands refusals back.

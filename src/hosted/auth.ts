@@ -313,8 +313,8 @@ export function buildDefaultValidator(environment: "staging" | "production") {
 
 /**
  * The person's own key to send to Brandcode Studio in the person-key header
- * (taste capture and taste review), or undefined when Studio cannot resolve
- * it. Only a key that Studio's key store validated is forwarded. An
+ * (taste capture, taste review, and the internal process docs), or undefined
+ * when Studio cannot resolve it. Only a key that Studio's key store validated is forwarded. An
  * env-seeded staging key is unknown to Studio, so forwarding it would only
  * make Studio refuse the call (person_key_refused) where it would otherwise
  * record an unverified capture; review refuses it either way.
@@ -325,10 +325,10 @@ export function studioPersonKey(auth: BrandcodeMcpAuthInfo): string | undefined 
 
 /**
  * The signed-in person's WorkOS user id, sent to Brandcode Studio in the
- * vouched-person header on taste capture and taste review, or undefined for
- * a key. The server has verified the person's sign-in token for this brand;
- * Studio rechecks their role before it records anything. The token itself is
- * never forwarded.
+ * vouched-person header on taste capture, taste review, and the internal
+ * process docs, or undefined for a key. The server has verified the person's
+ * sign-in token for this brand; Studio rechecks the person before it records
+ * or shows anything. The token itself is never forwarded.
  */
 export function studioVouchedPersonId(
   auth: BrandcodeMcpAuthInfo,

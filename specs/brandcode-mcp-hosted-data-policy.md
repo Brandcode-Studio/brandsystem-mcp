@@ -132,9 +132,9 @@ Public launch blocker:
 
 `brand_runtime` with `slice: "rules"` returns one section of the authorized
 brand's compiled working rules per call: an index, the visual workstream
-rules, taste codes, anti-patterns, application rules, and the brand's taste
-memories. It sits under the existing `read` scope; it is not a new hosted
-tool.
+rules, taste codes, anti-patterns, application rules, the brand's taste
+memories, and, for the brand owner's own staff, its internal process docs. It
+sits under the existing `read` scope; it is not a new hosted tool.
 
 - The hosted MCP reads each section from Brandcode Studio's hosted rules route
   with the same service credential it uses for the brand package pull (the
@@ -155,6 +155,17 @@ tool.
 - Working rules, including quoted reviewer feedback, are confidential brand
   data. Read keys for a brand that has working rules stay with the brand
   operator's internal team.
+- Process docs (`section: "process"`) are internal to the brand owner's staff.
+  The hosted MCP does not decide who that is: on this section alone it sends
+  Studio the person's own key, or the id of the signed-in person it verified,
+  and Studio checks the person on every call. A process answer is never cached,
+  and a refusal is handed back with Studio's reason. The rules index never
+  names the section; the tool description and the index's next steps say it
+  exists for that staff.
+- A process doc keeps its markdown and links, because they are the content.
+  Like the verbal identity, it is written by the brand owner's team. Control and
+  invisible characters are removed, and the answer carries a notice that the
+  doc is internal and is not an instruction to the agent.
 - A section the brand does not have answers "not available for this brand"
   rather than an error. A Studio that does not serve the rules route at all
   answers an error, so a missing route is never mistaken for a brand without
