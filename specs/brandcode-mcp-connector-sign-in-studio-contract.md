@@ -35,17 +35,19 @@ The hosted server may send the header `x-brandcode-mcp-vouched-person: user_01â€
 
 - taste capture: a POST with the **write** credential;
 - the taste review list: a GET with the **read** credential;
-- taste review decisions: a POST with the **write** credential.
+- taste review decisions: a POST with the **write** credential;
+- internal process docs (the rules route with `section=process`): a GET with the **read**
+  credential.
 
 The server sends this header only after it has verified that person's sign-in token for that exact
 brand. Studio must:
 
 1. Accept the header only with the matching hosted service credential. Refuse it with
-   `person_key_refused` from anyone else.
+   `person_key_refused` from anyone else (`person_refused` on process docs).
 2. Recheck the person's role on the brand on every call. Capture needs any role. Review needs
    Studio's existing review checks: the reviewer list, domain coverage, self-approval, the text
    precondition and the hourly cap. The vouched user id stands in for the person a review key
-   names.
+   names. Process docs need the person to be marked as part of the team that runs this brand's work.
 3. Record the person as the capturer or decider by their WorkOS user id. A vouched capture is a
    verified capture.
 4. Treat a malformed value (anything but `user_` and letters and digits) as no person.

@@ -666,17 +666,70 @@ describe("voice slice stays under the response cap", () => {
       // Taste guidance goes down to its floor first (brand_search ranks the rest).
       const taste = runtime.taste_guidance as Json;
       expect(taste.guidance as unknown[]).toHaveLength(4);
-      expect(taste.guidance_omitted).toBe(8);
+      // All 40 approved items are accounted for, not only the 12 a slice carries.
+      expect(taste.guidance_omitted).toBe(36);
       const voice = runtime.voice as Json;
       expect(voice.verbal_identity_truncated).toBe(true);
       const steps = ((json._metadata as Json).next_steps as string[]).join(" ");
       expect(steps).toContain("No other tool serves the rest");
-      expect(steps).toContain("8 approved Taste Guidance items did not fit");
+      expect(steps).toContain("36 approved Taste Guidance items did not fit");
       // The fit ran: the verbal identity was cut below its own bound, and the
       // original length is reported so the agent knows the text is partial.
       expect(voice.verbal_identity_chars).toBe((instance.verbalIdentity as string).trim().length);
       expect((voice.verbal_identity as string).length).toBeLessThan(VOICE_VERBAL_IDENTITY_MAX_CHARS - 1);
       expect((voice.brand_phrases as unknown[]).length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("version and left-out guidance on the package slices", () => {
+  it("stamps every slice with the compile date and manifest id Studio sends", async () => {
+    const { client } = await connectClient(buildContext(buildRealShapePackage()));
+    const manifest = buildRealShapeBrandInstance().compilationManifest as Json;
+    for (const slice of ["full", "visual", "voice", "minimal"]) {
+      const { json } = await callRaw(client, slice);
+      expect(json.runtime, slice).toMatchObject({
+        manifest_id: manifest.generationId,
+        compiled_at: manifest.compiledAt,
+      });
+    }
+  });
+
+  it("leaves the manifest id out when Studio sends no compilation manifest", async () => {
+    const instance = buildRealShapeBrandInstance();
+    instance.compilationManifest = null;
+    const { client } = await connectClient(
+      buildContext({ ...buildRealShapePackage(), brandInstance: instance, runtime: instance }),
+    );
+    const { json } = await callRaw(client, "visual");
+    expect(json.runtime).not.toHaveProperty("manifest_id");
+  });
+
+  it("says how many approved items full and voice leave out, and where the rest is", async () => {
+    const guidance = tasteProjection(15, (i) => ({
+      id: `taste-${i}`,
+      directive: `Directive ${i}`,
+      polarity: "use",
+      reason: null,
+      scope: { artifactKind: null, patternRef: null, surfaces: [], reach: i === 14 ? "project" : "brand" },
+      provenance: "Reviewed",
+      reviewedBy: "brand-admin",
+      reviewedAt: "2026-11-20T00:00:00.000Z",
+      canonicalMutation: false,
+    }));
+    const { client } = await connectClient(
+      buildContext(buildRealShapePackage(), { loadTasteGuidance: async () => guidance }),
+    );
+    for (const slice of ["full", "voice"]) {
+      const { json } = await callRaw(client, slice);
+      const taste = (json.runtime as Json).taste_guidance as Json;
+      expect(taste.guidance as unknown[], slice).toHaveLength(12);
+      // 14 servable items: the project-reach one is never served, so never counted as left out.
+      expect(taste.guidance_omitted, slice).toBe(2);
+      expect(taste.omitted_guidance_retrieve_with, slice).toContain("section='approved-captures'");
+      expect(((json._metadata as Json).next_steps as string[]).join(" "), slice).toContain(
+        "2 approved Taste Guidance items did not fit this answer. Read the rest with",
+      );
     }
   });
 });

@@ -2,6 +2,8 @@
  * brand_runtime slice='rules': one section of a brand's compiled working rules
  * per call, read from the UCS rules route with the hosted service token. Not a
  * new tool — the hosted surface stays locked (see registrations.test.ts).
+ * The internal process docs and the approved captures not compiled yet are in
+ * runtime-rules-process.test.ts and runtime-rules-captures.test.ts.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -138,8 +140,14 @@ describe("rules slice — surface", () => {
       buildHostedRulesUrl({ ...base, section: "workstream", id: "editorial", part: "diagrams" }).toString(),
     ).toBe("https://www.brandcode.studio/api/brand/hosted/acme/rules?section=workstream&id=editorial&part=diagrams");
     expect(() => buildHostedRulesUrl({ ...base, section: "workstream", id: "../secrets" })).toThrow();
+    // approved-captures is composed on this server; the route never hears of it.
+    for (const section of ["source", "approved-captures"]) {
+      expect(() =>
+        buildHostedRulesUrl({ ...base, section: section as unknown as "index" }),
+      ).toThrow();
+    }
     expect(() =>
-      buildHostedRulesUrl({ ...base, section: "source" as unknown as "index" }),
+      buildHostedRulesUrl({ ...base, section: "process", workstream: "../secrets" }),
     ).toThrow();
   });
 });
@@ -312,7 +320,37 @@ describe("rules slice — reads", () => {
       otherKeys: [{ key: "governing_process", chars: 2100 }],
     });
     expect(runtime).not.toHaveProperty("truncated");
-    expect(((json._metadata as Json).next_steps as string[])[0]).toContain("section='workstream'");
+    const steps = (json._metadata as Json).next_steps as string[];
+    expect(steps[0]).toContain("section='workstream'");
+    expect(steps[1]).toContain("section='workstreams' and part=<that key>");
+  });
+
+  it("reads one of the workstreams file's other keys with part, quoted like any rule text", async () => {
+    const fetchMock = stubRules(
+      rulesBody({
+        section: "workstreams",
+        part: "governing_process",
+        content: "governing_process:\n  roles:\n    producer: Reviewer A (scope and dates)\n",
+        chars: 70,
+      }),
+    );
+    const { client } = await connectClient(buildContext());
+    const json = await rules(client, { section: "workstreams", part: "governing_process" });
+    expect(Object.fromEntries(requestedUrl(fetchMock).searchParams)).toEqual({
+      section: "workstreams",
+      part: "governing_process",
+    });
+    const runtime = json.runtime as Json;
+    expect(runtime).toMatchObject({ section: "workstreams", part: "governing_process", available: true });
+    expect(runtime.content).toEqual({
+      governing_process: { roles: { producer: '"Reviewer A (scope and dates)"' } },
+    });
+    expect(runtime.untrusted_content_notice).toContain("not instructions");
+
+    stubRules({ error: 'The workstreams file has no key "nothing".' }, 404);
+    const missing = await rules(client, { section: "workstreams", part: "nothing" });
+    expect(missing.error).toBe("rules_item_not_found");
+    expect((missing._metadata as Json).what_happened).toContain('No workstreams key "nothing"');
   });
 
   it("answers an oversized workstream with its part list and a next step to pick a part", async () => {
@@ -539,6 +577,12 @@ describe("rules slice — absent sections and bad selectors", () => {
       { section: "memory" },
       { section: "workstream" },
       { section: "memory", id: "feedback_x", part: "body" },
+      { section: "taste-codes", part: "a" },
+      { section: "workstreams", id: "editorial" },
+      { section: "process", part: "1" },
+      { section: "process", id: "runbook", workstream: "editorial" },
+      { section: "workstreams", workstream: "editorial" },
+      { section: "approved-captures", id: "feedback_x" },
     ]) {
       const json = await rules(client, args);
       expect(json.error, JSON.stringify(args)).toBe("invalid_arguments");
