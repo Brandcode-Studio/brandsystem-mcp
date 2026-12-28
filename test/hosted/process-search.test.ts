@@ -292,6 +292,8 @@ describe("plain questions from producers, copywriters, and designers", () => {
     ["which buttons can a single image post use", "template-sheet"],
     ["garden school template fields", "template-sheet"],
     ["can we make a joke in a caption", "social-writing-guide"],
+    // "Who is it for" does not ask who owns the work.
+    ["who is this template for", "template-sheet"],
   ])("%s -> %s", async (question, id) => {
     stubStudio();
     const json = await search(context(), question);
