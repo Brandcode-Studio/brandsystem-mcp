@@ -286,7 +286,7 @@ function errorResponse(err: HistoryUpstreamError, context: HostedBrandContext) {
 export function registerHistory(server: McpServer, context: HostedBrandContext) {
   server.tool(
     "brand_history",
-    "Return recent hosted MCP runs from UCS AgentRun history. Read-only. Returns compact run summaries, telemetry summary, receipt-chain summaries, and next_cursor truth.",
+    "Return recent hosted MCP runs from UCS AgentRun history: calls to these tools, not the history of a batch, round, or project. Read-only. Returns compact run summaries, telemetry summary, receipt-chain summaries, and next_cursor truth.",
     paramsShape,
     async (args) => {
       const scopeError = enforceToolScope("brand_history", context);

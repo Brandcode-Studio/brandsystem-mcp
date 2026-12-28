@@ -297,7 +297,7 @@ function rateLimitPosture(snapshot?: HostedRateLimitSnapshot) {
 export function registerStatus(server: McpServer, context: HostedBrandContext) {
   server.tool(
     "brand_status",
-    "Return hosted MCP capability status: implemented tools, scopes, runtime/search/assets availability, artifact posture, telemetry posture, and remaining stubs.",
+    "Return this connection's capability status, not the status of a batch, round, or project: implemented tools, scopes, runtime/search/assets availability, artifact posture, telemetry posture, and remaining stubs.",
     async () => {
       const scopeError = enforceToolScope("brand_status", context);
       if (scopeError) return scopeError;
@@ -354,6 +354,7 @@ export function registerStatus(server: McpServer, context: HostedBrandContext) {
           assets.available
             ? "list_brand_assets and get_brand_asset return package-safe asset metadata"
             : "Publish package-safe runtime assets before expecting asset tool results",
+          "brand_runtime slice='rules' section='process' says how the brand's work is done, for the team that runs it",
           "Remaining stubs: none",
         ],
         data: {
