@@ -4,6 +4,11 @@
  * Searches governed read-only knowledge from the live UCS Brand package. This
  * is intentionally local to package reads: it does not call asset delivery,
  * selected-kit artifacts, check, feedback, history, or telemetry paths.
+ *
+ * The one other read is the brand's process docs, for a person Studio lets
+ * read them: a question about how the work is done then gets the doc that
+ * answers it first (../process-docs.ts). For everyone else the result is the
+ * same as without that read, and every result says where such questions go.
  */
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -11,6 +16,8 @@ import { buildResponse, safeParseParams } from "../../lib/response.js";
 import type { BrandPackagePayload } from "../../connectors/brandcode/types.js";
 import type { TasteGuidanceProjection } from "../../connectors/brandcode/taste-guidance.js";
 import { queryBrandKnowledgeCorpus } from "../brand-retrieval.js";
+import { PROCESS_POINTER_STEP, findProcessAnswer, processResult } from "../process-docs.js";
+import { PROCESS_NOTICE } from "../runtime-shape.js";
 import { enforceToolScope } from "../scope.js";
 import { describeUpstreamFailure } from "../upstream-errors.js";
 import {
@@ -512,7 +519,7 @@ function rankTasteGuidance(
 export function registerSearch(server: McpServer, context: HostedBrandContext) {
   server.tool(
     "brand_search",
-    "Search the connected hosted brand's governed knowledge — narratives, positioning perspective, proof points, application rules, brand phrases, stats, assets, and runtime-graph summaries — with provenance. Read-only. Ranks UCS's compiled knowledge corpus (same engine as Brand Console) and returns hits with citation, source_class, and confidence, plus coverage and blind_spots so answers can be hedged. Optional mode targets intent: fact_lookup, doctrine_retrieval, asset_retrieval, evidence_retrieval, coverage_discovery.",
+    "Search the connected brand's governed knowledge: narratives, positioning perspective, proof points, stats, application rules, brand phrases, and asset metadata. Does not cover how the work is done (copy rounds, layouts, batches, templates, who approves what): brand_runtime slice='rules' section='process' does, for the team that runs this brand's work, and for them a matching process doc comes first here. Read-only. Returns ranked hits with citation, source_class, and confidence, plus coverage and blind_spots so answers can be hedged.",
     paramsShape,
     async (args) => {
       const scopeError = enforceToolScope("brand_search", context);
@@ -520,6 +527,10 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
 
       const parsed = safeParseParams(ParamsSchema, args);
       if (!parsed.success) return parsed.response;
+
+      const trimmedQuery = parsed.data.query.trim();
+      // Never rejects, and keeps its own short time limit.
+      const processLookup = findProcessAnswer(context, trimmedQuery);
 
       let pkg: BrandPackagePayload | null;
       try {
@@ -537,7 +548,6 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
         });
       }
 
-      const trimmedQuery = parsed.data.query.trim();
       const corpus = pkg?.brandKnowledgeCorpus;
       let tasteGuidance: TasteGuidanceProjection | null = null;
       let tasteGuidanceStatus: "available" | "empty" | "unavailable" = "empty";
@@ -549,13 +559,21 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
       } catch {
         tasteGuidanceStatus = "unavailable";
       }
+      const found = processResult(await processLookup, parsed.data.limit);
+      const processNotice = found.hits.length > 0 ? { process_notice: PROCESS_NOTICE } : {};
+      const processNextSteps = [...found.steps, PROCESS_POINTER_STEP];
+      const processLead =
+        found.hits.length > 0
+          ? `. First: ${found.hits.length === 1 ? "a match" : `${found.hits.length} matches`} in the internal docs on how this brand's work is done`
+          : "";
       const tasteHits = rankTasteGuidance(
         tasteGuidance,
         trimmedQuery,
-        parsed.data.limit,
+        parsed.data.limit - found.hits.length,
       );
-      // Taste hits always lead the hit list, so any taste hit survives the
-      // limit slice: attach the data-not-instructions notice + next step.
+      // Process hits lead, then taste hits, which are ranked for the room that
+      // is left, so any taste hit survives the limit slice: attach the
+      // data-not-instructions notice + next step.
       const tasteNotice = tasteHits.length > 0
         ? { untrusted_content_notice: TASTE_GUIDANCE_UNTRUSTED_NOTICE }
         : {};
@@ -585,6 +603,7 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
           },
         });
         const hits = [
+          ...found.hits,
           ...tasteHits,
           ...result.hits.map((hit) => ({
             id: excerptFrom(String(hit.id ?? "")),
@@ -604,12 +623,13 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
         return buildResponse({
           what_happened:
             hits.length > 0
-              ? `Found ${hits.length} hosted brand knowledge hit${hits.length === 1 ? "" : "s"} for "${trimmedQuery}" (${result.query.mode})`
+              ? `Found ${hits.length} hosted brand knowledge hit${hits.length === 1 ? "" : "s"} for "${trimmedQuery}" (${result.query.mode})${processLead}`
               : trimmedQuery
                 ? `No hosted brand knowledge matched "${trimmedQuery}" (${result.query.mode})`
                 : "No hosted brand search query was provided",
-          next_steps:
-            hits.length > 0
+          next_steps: [
+            ...processNextSteps,
+            ...(hits.length > 0
               ? [
                   "Cite the citation, source_class, and confidence fields when applying this guidance",
                   "Hedge low-confidence hits; check blind_spots for known gaps in coverage",
@@ -619,7 +639,8 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
                   "Try a different mode (doctrine_retrieval for voice/narratives, evidence_retrieval for proof)",
                   "Check coverage and blind_spots — the gap may be unindexed rather than absent",
                   "Call brand_runtime for compact runtime context when search has no match",
-                ],
+                ]),
+          ],
           data: {
             query: trimmedQuery,
             retrieval_engine: "knowledge_corpus",
@@ -634,6 +655,7 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
             taste_guidance_status: tasteGuidanceStatus,
             taste_revision: tasteGuidance?.tasteRevision ?? null,
             ...tasteNotice,
+            ...processNotice,
             custody_safe: true,
             slug: context.slug,
             environment: context.auth.environment,
@@ -645,6 +667,7 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
       // scan over whatever structured arrays the brandInstance carries.
       const docs = collectDocs(pkg);
       const hits = [
+        ...found.hits,
         ...tasteHits,
         ...rankDocs(docs, trimmedQuery, parsed.data.limit),
       ].slice(0, parsed.data.limit);
@@ -652,12 +675,13 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
       return buildResponse({
         what_happened:
           hits.length > 0
-            ? `Found ${hits.length} hosted brand knowledge hit${hits.length === 1 ? "" : "s"} for "${trimmedQuery}"`
+            ? `Found ${hits.length} hosted brand knowledge hit${hits.length === 1 ? "" : "s"} for "${trimmedQuery}"${processLead}`
             : trimmedQuery
               ? `No hosted brand knowledge matched "${trimmedQuery}"`
               : "No hosted brand search query was provided",
-        next_steps:
-          hits.length > 0
+        next_steps: [
+          ...processNextSteps,
+          ...(hits.length > 0
             ? [
                 "Use the cited source_type, status, and provenance fields when applying this brand guidance",
                 ...tasteNextSteps,
@@ -665,7 +689,8 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
             : [
                 "Try a more specific query about narratives, proof points, application rules, or brand phrases",
                 "Call brand_runtime for compact runtime context when search has no match",
-              ],
+              ]),
+        ],
         data: {
           query: trimmedQuery,
           retrieval_engine: "keyword_fallback",
@@ -675,6 +700,7 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
           taste_guidance_status: tasteGuidanceStatus,
           taste_revision: tasteGuidance?.tasteRevision ?? null,
           ...tasteNotice,
+          ...processNotice,
           searched_sources: [
             "brandInstance.narratives",
             "brandInstance.proofPoints",
