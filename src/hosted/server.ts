@@ -37,9 +37,9 @@ export function hostedInstructions(context: HostedBrandContext): string {
   const brand = context.slug;
   return [
     `This is the source of truth for the ${brand} brand: its rules, and how its work is done. ` +
-      `Use it first, before searching chat, drives, or wikis, for any question about ${brand}'s voice, design, copy rounds, layouts, batches, or process.`,
-    "Start with brand_runtime slice='rules': section='index' for the rules, then section='process' for how the work is done.",
-    "Process docs are only for the team that runs the brand's work. If they are refused, tell the person so plainly and stop there: do not guess or keep looking for them.",
+      `Use it first, before searching chat, drives, or wikis, for any question about ${brand}'s voice, design, copy rounds, layouts, or how its batches are run.`,
+    "Start with brand_runtime slice='rules': section='index' for the rules, then section='process' for how the work is done (not where a job stands today).",
+    "Process docs are only for the team that runs the brand's work. If they are refused, tell the person so plainly, then answer from the rules if they cover it: do not guess or keep looking for them.",
     "Use brand_search for facts and proof points.",
     ...(toolHasScope("capture_taste", context.auth.scopes)
       ? ["When the person corrects the work, offer to record it with capture_taste."]
