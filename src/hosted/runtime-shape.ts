@@ -405,6 +405,8 @@ function normalizeBrandInstance(pkg: Rec, instance: Rec): Rec {
     client_name:
       pickString(manifest.name, tokens.brandName, pkg.slug) || "hosted brand",
     compiled_at: pickString(compilation.compiledAt) || new Date().toISOString(),
+    // The same id the rules slice reports as source.manifest_id.
+    manifest_id: cap(compilation.generationId, VALUE_LIMIT),
     sessions_completed: 0,
     identity: pickIdentity(tokens, fonts, asArray(instance.assets)),
     visual: pickVisual(instance, tokens),
@@ -770,6 +772,7 @@ export function sliceHostedRuntime(runtime: Rec, slice: RuntimeSlice): Rec {
     version: runtime.version,
     client_name: runtime.client_name,
     compiled_at: runtime.compiled_at,
+    ...(runtime.manifest_id ? { manifest_id: runtime.manifest_id } : {}),
     slice_type: slice,
   };
   const identity = isRecord(runtime.identity) ? runtime.identity : null;

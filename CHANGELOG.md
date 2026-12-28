@@ -10,6 +10,7 @@
 - **`capture_taste` classification.** Optional `domain`, `origin`, `suggested_reach`, `workstream`, `batch_id`, and `source_ref` route a capture to the right reviewer, and the person's own key is forwarded so Studio can record who captured it. Only a key Brandcode Studio's key store validated is forwarded: env-seeded staging keys (`BRANDCODE_MCP_TEST_KEYS`) are unknown to Studio, so they are never sent and their captures are still recorded, unverified.
 - **Approve only what was read.** A `review_taste` item whose text was cut to fit the list comes back with `truncated: true` and approve blocked as `text_too_long_for_review` (Studio refuses such an approve with the same code); it is decided in Brandcode Studio, where the full text is shown, and can still be deferred or rejected. `capture_taste` warns when an `attribute_reason` is too long to approve with `review_taste`.
 - **Reach on taste guidance.** `brand_runtime`, `brand_search`, and `brand_check` show `scope.reach`, `scope.workstream`, and `scope.template` when a reviewer set them, and say template-reach items apply only in their workstream. Project-reach items are never served.
+- **Manifest id on every package slice.** `full`, `visual`, `voice`, and `minimal` carry `manifest_id` beside `compiled_at`, the same id the rules slice reports, so an agent can tell whether two answers come from the same compile.
 
 ### Changed
 

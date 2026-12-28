@@ -681,6 +681,30 @@ describe("voice slice stays under the response cap", () => {
   });
 });
 
+describe("version on the package slices", () => {
+  it("stamps every slice with the compile date and manifest id Studio sends", async () => {
+    const { client } = await connectClient(buildContext(buildRealShapePackage()));
+    const manifest = buildRealShapeBrandInstance().compilationManifest as Json;
+    for (const slice of ["full", "visual", "voice", "minimal"]) {
+      const { json } = await callRaw(client, slice);
+      expect(json.runtime, slice).toMatchObject({
+        manifest_id: manifest.generationId,
+        compiled_at: manifest.compiledAt,
+      });
+    }
+  });
+
+  it("leaves the manifest id out when Studio sends no compilation manifest", async () => {
+    const instance = buildRealShapeBrandInstance();
+    instance.compilationManifest = null;
+    const { client } = await connectClient(
+      buildContext({ ...buildRealShapePackage(), brandInstance: instance, runtime: instance }),
+    );
+    const { json } = await callRaw(client, "visual");
+    expect(json.runtime).not.toHaveProperty("manifest_id");
+  });
+});
+
 describe("Taste Guidance in brand_runtime is fenced like search/check", () => {
   it("cleans, quotes, and caps caller-authored taste text and adds the notice", async () => {
     const hostile: TasteGuidanceProjection = {
