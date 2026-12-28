@@ -16,7 +16,7 @@ import { buildResponse, safeParseParams } from "../../lib/response.js";
 import type { BrandPackagePayload } from "../../connectors/brandcode/types.js";
 import type { TasteGuidanceProjection } from "../../connectors/brandcode/taste-guidance.js";
 import { queryBrandKnowledgeCorpus } from "../brand-retrieval.js";
-import { PROCESS_POINTER_STEP, findProcessAnswer, processResult } from "../process-docs.js";
+import { findProcessAnswer, processResult } from "../process-docs.js";
 import { PROCESS_NOTICE } from "../runtime-shape.js";
 import { enforceToolScope } from "../scope.js";
 import { describeUpstreamFailure } from "../upstream-errors.js";
@@ -559,9 +559,12 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
       } catch {
         tasteGuidanceStatus = "unavailable";
       }
-      const found = processResult(await processLookup, parsed.data.limit);
+      const found = processResult(await processLookup, {
+        limit: parsed.data.limit,
+        factsOnly:
+          parsed.data.mode === "evidence_retrieval" || parsed.data.mode === "asset_retrieval",
+      });
       const processNotice = found.hits.length > 0 ? { process_notice: PROCESS_NOTICE } : {};
-      const processNextSteps = [...found.steps, PROCESS_POINTER_STEP];
       const processLead =
         found.hits.length > 0
           ? `. First: ${found.hits.length === 1 ? "a match" : `${found.hits.length} matches`} in the internal docs on how this brand's work is done`
@@ -628,7 +631,7 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
                 ? `No hosted brand knowledge matched "${trimmedQuery}" (${result.query.mode})`
                 : "No hosted brand search query was provided",
           next_steps: [
-            ...processNextSteps,
+            ...found.steps,
             ...(hits.length > 0
               ? [
                   "Cite the citation, source_class, and confidence fields when applying this guidance",
@@ -680,7 +683,7 @@ export function registerSearch(server: McpServer, context: HostedBrandContext) {
               ? `No hosted brand knowledge matched "${trimmedQuery}"`
               : "No hosted brand search query was provided",
         next_steps: [
-          ...processNextSteps,
+          ...found.steps,
           ...(hits.length > 0
             ? [
                 "Use the cited source_type, status, and provenance fields when applying this brand guidance",

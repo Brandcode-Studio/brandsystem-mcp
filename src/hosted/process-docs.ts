@@ -3,7 +3,8 @@
  *
  * People ask "how do we lay out a copy round", never for a tool or a section,
  * so a search by someone who may read the process docs puts the matching doc
- * first, with the call that reads it.
+ * first, with the call that reads it. A question that is not plainly about the
+ * work keeps the brand's own hits, and at most a next step names the doc.
  *
  * Who may read them is Brandcode Studio's decision, asked fresh for this
  * person on every search, exactly as brand_runtime section='process' asks.
@@ -35,6 +36,13 @@ export const PROCESS_INTERNAL_STEP =
 /** On every search result, whoever asks and whatever they searched. */
 export const PROCESS_POINTER_STEP =
   "If the question is about how the work is done (copy rounds, layouts, batches, templates, hand-offs, who approves what), brand knowledge does not answer it: brand_runtime with slice='rules' and section='process' does, for the team that runs this brand's work";
+
+/**
+ * For a doc that may answer the question, or a caller who asked for proof or
+ * assets by mode: the brand's own hits stand, and this follows the pointer.
+ */
+const processHintStep = (title: string, call: string) =>
+  `For that kind of question, the internal process doc ${title} may be the one: ${call}`;
 
 /** Label and note arrive quoted as data. */
 export function processGapStep(label: string, note: string): string {
@@ -206,32 +214,46 @@ function docHit({ doc, score, matched }: ProcessMatch["docs"][number]) {
 
 export type ProcessHit = ReturnType<typeof gapHit> | ReturnType<typeof docHit>;
 
-/** The hits and next steps an answer adds to a search result: nothing at all when there is none. */
+/**
+ * The hits an answer adds to a search result, and the steps about process docs:
+ * no hits and only the neutral pointer when there is no answer.
+ *
+ * Hits lead the result, so they are kept for a question that is plainly about
+ * the work, or is only a workstream's name. `factsOnly` says the caller asked
+ * for proof or assets by mode, which a process doc is not.
+ */
 export function processResult(
   answer: ProcessAnswer | null,
-  limit: number,
+  { limit, factsOnly = false }: { limit: number; factsOnly?: boolean },
 ): { hits: ProcessHit[]; steps: string[] } {
-  if (!answer) return { hits: [], steps: [] };
+  if (!answer) return { hits: [], steps: [PROCESS_POINTER_STEP] };
   const { match, listing } = answer;
-  const gaps = match.gaps.slice(0, limit);
-  const docs = match.docs.slice(0, limit - gaps.length);
+  const leads = !factsOnly && match.basis !== "maybe";
+  const gaps = match.gaps.slice(0, leads ? limit : undefined);
+  const docs = match.docs.slice(0, leads ? limit - gaps.length : undefined);
+  const hits = leads ? [...gaps.map(gapHit), ...docs.map(docHit)] : [];
   const best = docs[0]?.doc;
-  const steps = gaps.map((gap) => processGapStep(gap.label, gap.note));
-  if (best) {
-    const call = `call brand_runtime with slice='rules', section='process', and id='${best.id}'`;
-    steps.push(
-      gaps.length > 0
-        ? `The process doc ${best.title} may still help there: ${call}`
-        : `Read the process doc ${best.title} before you answer or look anywhere else: ${call}`,
-    );
+  const gapSteps = gaps.map((gap) => processGapStep(gap.label, gap.note));
+  const call = best && `call brand_runtime with slice='rules', section='process', and id='${best.id}'`;
+  const docSteps: string[] = [];
+  if (best && call) {
+    if (gaps.length > 0) docSteps.push(`The process doc ${best.title} may still help there: ${call}`);
+    else if (leads && match.basis === "work") {
+      docSteps.push(`Read the process doc ${best.title} before you answer or look anywhere else: ${call}`);
+    } else docSteps.push(processHintStep(best.title, call));
     if (!match.namesWorkstream && !best.workstreams.includes("all")) {
       const labels = best.workstreams.map(
         (id) => listing.workstreams.find((entry) => entry.id === id)?.label ?? id,
       );
-      steps.push(
+      docSteps.push(
         `That doc covers only ${labels.join(" and ")}: if the person is working in another workstream, do not borrow it; call section='process' without an id to see what that workstream has`,
       );
     }
   }
-  return { hits: [...gaps.map(gapHit), ...docs.map(docHit)], steps: [...steps, PROCESS_INTERNAL_STEP] };
+  const steps = [...gapSteps, ...docSteps, PROCESS_INTERNAL_STEP];
+  return {
+    hits,
+    steps:
+      leads && match.basis === "work" ? [...steps, PROCESS_POINTER_STEP] : [PROCESS_POINTER_STEP, ...steps],
+  };
 }

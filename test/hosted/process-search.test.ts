@@ -32,6 +32,9 @@ const WORKSTREAMS = [
   { id: "diy-garden-school", label: "DIY Garden School" },
   { id: "grower-stories", label: "Grower Stories" },
   { id: "field-trials", label: "Acme Field Trials" },
+  // Named in words people also use about the brand.
+  { id: "acme-research", label: "Acme Research" },
+  { id: "linkedin-articles", label: "LinkedIn articles" },
 ];
 
 const GAPS = [
@@ -44,6 +47,16 @@ const GAPS = [
     workstream: "field-trials",
     label: "Acme Field Trials",
     note: "Only the templates are written up for Field Trials.",
+  },
+  {
+    workstream: "acme-research",
+    label: "Acme Research",
+    note: "Nobody has written up how the reports are made.",
+  },
+  {
+    workstream: "linkedin-articles",
+    label: "LinkedIn articles",
+    note: "The articles have no written process.",
   },
 ];
 
@@ -60,7 +73,7 @@ const DOCS = [
     title: "Social writing guide",
     workstreams: ["all"],
     useWhen: "Writing or checking a social caption: who it is for, its voice, the hook, and the closing line.",
-    text: "# Writing guide\n\n## Hooks that work\n\n## When a joke is fine\n\n## Hashtags\n",
+    text: "# Writing guide\n\n## Hooks that work\n\n## When a joke is fine\n\n## Hashtags\n\n## One rule for every post\n\n## Steps before you post\n\n## Naming soil, seasons, and research\n",
   },
   {
     id: "template-sheet",
@@ -91,6 +104,7 @@ const PROOF_POINTS = [
   "Two in three new gardeners start with herbs",
   "Compost cuts watering by a third",
   "Soil tests pay back within one season",
+  "Soil research: healthy soil holds a third more water",
 ];
 
 const PACKAGE = {
@@ -291,6 +305,8 @@ describe("plain questions from producers, copywriters, and designers", () => {
     "what happens when the photos are late",
     // Words no title, use_when, or heading uses.
     "how does the writer hand work to the designer",
+    // Only a heading says it, and nothing in the question says it is about the work.
+    "what does the client send first",
   ])("%s -> not matched, so the pointer to the process list is what leads there", async (question) => {
     stubStudio();
     const json = await search(context(), question);
@@ -308,12 +324,84 @@ describe("plain questions from producers, copywriters, and designers", () => {
     "who is our audience",
     "logo on a dark background",
     "how many growers do we have",
+    // One ordinary word that is also a workstream's name.
+    "research on soil",
+    "our research about soil",
+    "our research process",
+    "early stage research",
+    "field research",
+    "research on funding rounds",
+    // A workstream's whole name, in a question about something else.
+    "LinkedIn articles about soil",
+    "LinkedIn articles about the soil research process",
+    "Grower Stories",
+    "Grower Stories from the field",
+    "who is DIY Garden School for",
+    "what is DIY Garden School",
+    // Ordinary words that a doc's headings or use_when happen to hold.
+    "rules for soil",
+    "steps to healthy soil",
+    "guide to healthy soil",
+    "post about soil",
+    "caption ideas about soil",
+    "stages of composting",
+    "who are our clients",
+    "who designs Acme trowels",
+    "client feedback about compost",
   ])("%s -> a brand question, so no process doc gets in the way", async (question) => {
     stubStudio();
     const staff = await search(context(), question);
     expect(processHits(staff)).toEqual([]);
     expect(staff).toEqual(await search(context({ token: OUTSIDER }), question));
   });
+
+  it.each([
+    ["our research about soil", { limit: 1 }],
+    ["research on soil", { limit: 1, mode: "evidence_retrieval" }],
+    ["LinkedIn articles about soil research", { limit: 1 }],
+  ])("%s, %o -> the proof point keeps the only place", async (question, args) => {
+    stubStudio();
+    const json = await search(context(), question, args);
+    expect(hits(json).map((hit) => hit.title)).toEqual([PROOF_POINTS[5]]);
+  });
+});
+
+describe("a doc that only may be the answer", () => {
+  it("is named after the pointer, and takes no place among the hits", async () => {
+    stubStudio();
+    const question = "what does the client still owe us";
+    const staff = await search(context(), question);
+    const outsider = await search(context({ token: OUTSIDER }), question);
+    expect(hits(staff)).toEqual(hits(outsider));
+    expect(steps(staff)[0]).toBe(steps(outsider)[0]);
+    expect(steps(staff)[1]).toBe(
+      'For that kind of question, the internal process doc "Social production stages" may be the one: call brand_runtime with slice=\'rules\', section=\'process\', and id=\'production-stages\'',
+    );
+    expect(steps(staff).join()).not.toContain("before you answer");
+  });
+
+  it.each(["evidence_retrieval", "asset_retrieval"])(
+    "leaves the hits to a caller who asked for %s, and still says where the doc is",
+    async (mode) => {
+      stubStudio();
+      const staff = await search(context(), REPORTED_QUERY, { mode });
+      const outsider = await search(context({ token: OUTSIDER }), REPORTED_QUERY, { mode });
+      expect(hits(staff)).toEqual(hits(outsider));
+      expect(steps(staff)[1]).toContain("id='school-copy-rounds'");
+      const gap = await search(context(), "How do we lay out a Grower Stories copy round?", { mode });
+      expect(processHits(gap)).toEqual([]);
+      expect(steps(gap)[1]).toContain(GAPS[0].note);
+    },
+  );
+
+  it.each(["fact_lookup", "doctrine_retrieval", "coverage_discovery"])(
+    "still leads with the doc in %s",
+    async (mode) => {
+      stubStudio();
+      const json = await search(context(), REPORTED_QUERY, { mode });
+      expect(hits(json)[0].id).toBe("process:school-copy-rounds");
+    },
+  );
 });
 
 describe("a workstream with no process doc", () => {
@@ -332,6 +420,20 @@ describe("a workstream with no process doc", () => {
     expect(JSON.stringify(json)).not.toContain("school-copy-rounds");
   });
 
+  it.each([
+    ["how do we lay out a Research copy round", GAPS[2]],
+    ["how do Research rounds work", GAPS[2]],
+    ["Research carousel template fields", GAPS[2]],
+    ["LinkedIn articles copy round layout", GAPS[3]],
+    ["what is the process for Grower Stories", GAPS[0]],
+  ])("%s -> its note, though the name is ordinary words", async (question, gap) => {
+    stubStudio();
+    const json = await search(context(), question);
+    expect(hits(json)[0].id).toBe(`process-gap:${gap.workstream}`);
+    expect(steps(json)[0]).toContain(gap.note);
+    expect(JSON.stringify(json)).not.toContain("school-copy-rounds");
+  });
+
   it("leaves the note out when one of its own docs answers the question", async () => {
     stubStudio();
     const json = await search(context(), "Field Trials template fields");
@@ -347,13 +449,15 @@ describe("a workstream with no process doc", () => {
     expect(steps(json)[1]).toContain("do not borrow it");
   });
 
-  it("answers a bare workstream name with its own docs", async () => {
+  it.each(["DIY Garden School", "DIYGS"])("answers the bare name %s with its own docs", async (name) => {
     stubStudio();
-    const json = await search(context(), "DIY Garden School");
+    const json = await search(context(), name);
     expect(processHits(json).map((hit) => hit.id).sort()).toEqual([
       "process:school-copy-rounds",
       "process:template-sheet",
     ]);
+    // A name alone may be a question about the brand, so nothing says to stop there.
+    expect(steps(json).join()).not.toContain("before you answer");
   });
 });
 
