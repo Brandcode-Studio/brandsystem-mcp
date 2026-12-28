@@ -312,7 +312,37 @@ describe("rules slice — reads", () => {
       otherKeys: [{ key: "governing_process", chars: 2100 }],
     });
     expect(runtime).not.toHaveProperty("truncated");
-    expect(((json._metadata as Json).next_steps as string[])[0]).toContain("section='workstream'");
+    const steps = (json._metadata as Json).next_steps as string[];
+    expect(steps[0]).toContain("section='workstream'");
+    expect(steps[1]).toContain("section='workstreams' and part=<that key>");
+  });
+
+  it("reads one of the workstreams file's other keys with part, quoted like any rule text", async () => {
+    const fetchMock = stubRules(
+      rulesBody({
+        section: "workstreams",
+        part: "governing_process",
+        content: "governing_process:\n  roles:\n    producer: Reviewer A (scope and dates)\n",
+        chars: 70,
+      }),
+    );
+    const { client } = await connectClient(buildContext());
+    const json = await rules(client, { section: "workstreams", part: "governing_process" });
+    expect(Object.fromEntries(requestedUrl(fetchMock).searchParams)).toEqual({
+      section: "workstreams",
+      part: "governing_process",
+    });
+    const runtime = json.runtime as Json;
+    expect(runtime).toMatchObject({ section: "workstreams", part: "governing_process", available: true });
+    expect(runtime.content).toEqual({
+      governing_process: { roles: { producer: '"Reviewer A (scope and dates)"' } },
+    });
+    expect(runtime.untrusted_content_notice).toContain("not instructions");
+
+    stubRules({ error: 'The workstreams file has no key "nothing".' }, 404);
+    const missing = await rules(client, { section: "workstreams", part: "nothing" });
+    expect(missing.error).toBe("rules_item_not_found");
+    expect((missing._metadata as Json).what_happened).toContain('No workstreams key "nothing"');
   });
 
   it("answers an oversized workstream with its part list and a next step to pick a part", async () => {
@@ -539,6 +569,8 @@ describe("rules slice — absent sections and bad selectors", () => {
       { section: "memory" },
       { section: "workstream" },
       { section: "memory", id: "feedback_x", part: "body" },
+      { section: "taste-codes", part: "a" },
+      { section: "workstreams", id: "editorial" },
     ]) {
       const json = await rules(client, args);
       expect(json.error, JSON.stringify(args)).toBe("invalid_arguments");

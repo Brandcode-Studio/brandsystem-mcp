@@ -31,7 +31,7 @@ export type RulesSection = (typeof RULES_SECTIONS)[number];
 export const RULES_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 export const RULES_ID_MAX_LENGTH = 80;
 
-/** Sections that take `id`; only `workstream` also takes `part`. */
+/** Sections that take `id`. `part` goes with `workstream`, and with `workstreams` for its other keys. */
 export const RULES_SECTIONS_WITH_ID: ReadonlySet<RulesSection> = new Set([
   "workstream",
   "memory",

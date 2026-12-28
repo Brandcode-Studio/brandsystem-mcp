@@ -1381,7 +1381,10 @@ export function shapeRulesSection(body: Rec, selector: RulesSelector): Rec {
     typeof body.contentType === "string" && RULES_CONTENT_TYPES.has(body.contentType)
       ? body.contentType
       : null;
-  const structuralSection = selector.section === "index" || selector.section === "workstreams";
+  // section='workstreams' with a part is rule text, like a workstream's part.
+  const structuralSection =
+    selector.section === "index" ||
+    (selector.section === "workstreams" && selector.part === null);
   let content: unknown = null;
   let truncated = false;
   let tooLarge = body.tooLarge === true;
@@ -1415,7 +1418,8 @@ export function shapeRulesSection(body: Rec, selector: RulesSelector): Rec {
       truncated = fitted.truncated;
     }
   } else {
-    // Rule text: taste codes, anti-patterns, application rules, a workstream.
+    // Rule text: taste codes, anti-patterns, application rules, a workstream,
+    // or one of the workstreams file's other keys.
     const splitIntoParts =
       selector.section === "workstream" &&
       selector.part === null &&
