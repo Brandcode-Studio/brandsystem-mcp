@@ -161,8 +161,14 @@ team that runs this brand's work, its internal process docs. It sits under the e
   Studio the person's own key, or the id of the signed-in person it verified,
   and Studio checks the person on every call. A process answer is never cached,
   and a refusal is handed back with Studio's reason. The rules index never
-  names the section; the tool description and the index's next steps say it
-  exists for that team.
+  names the section; the server instructions, the tool descriptions, and the
+  next steps of the index and of `brand_search` say it exists for that team.
+- `brand_search` reads the same section on the person's behalf, under the same
+  rule: Studio checks the person on each search that could be about process,
+  and nothing is cached. A permitted person gets the matching doc's title, its
+  `use_when`, and the call that reads it, quoted as data; the doc's text stays
+  behind that call. Anyone else gets the search result without it, the same
+  whether they were refused, Studio failed, or the brand has no process docs.
 - A process doc keeps its markdown and links, because they are the content.
   Like the verbal identity, it is written by the team that runs this brand's work. Control and
   invisible characters are removed, and the answer carries a notice that the
