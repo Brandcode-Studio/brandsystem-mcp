@@ -37,7 +37,8 @@ The hosted server may send the header `x-brandcode-mcp-vouched-person: user_01â€
 - the taste review list: a GET with the **read** credential;
 - taste review decisions: a POST with the **write** credential;
 - internal process docs (the rules route with `section=process`): a GET with the **read**
-  credential.
+  credential. `brand_runtime` asks for them by name; `brand_search` asks on its own to put a
+  matching doc first, so a refusal there is routine and is not shown to the person.
 
 The server sends this header only after it has verified that person's sign-in token for that exact
 brand. Studio must:

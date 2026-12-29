@@ -19,6 +19,8 @@ import {
   VOUCHED_PERSON_HEADER,
   parseRefusal,
 } from "../connectors/brandcode/capture.js";
+import { studioPersonKey, studioVouchedPersonId } from "./auth.js";
+import type { HostedBrandContext } from "./types.js";
 
 const USER_AGENT = "brandcode-mcp";
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -99,6 +101,32 @@ export interface FetchHostedRulesOptions {
   /** The signed-in person's id (studioVouchedPersonId). Sent for section=process only. */
   vouchedPersonId?: string;
   signal?: AbortSignal;
+}
+
+/**
+ * What every rules read of this request sends: the read-audience service token
+ * when the server holds split read and write tokens, else the single token.
+ * Studio's rules route accepts only the read audience (or the single token
+ * while no audience token is set).
+ */
+export function upstreamRead(
+  context: HostedBrandContext,
+): Pick<FetchHostedRulesOptions, "ucsBaseUrl" | "ucsServiceToken" | "slug"> {
+  return {
+    ucsBaseUrl: context.ucsBaseUrl,
+    ucsServiceToken: context.ucsReadServiceToken || context.ucsServiceToken,
+    slug: context.slug,
+  };
+}
+
+/** Who is asking, for section=process. Empty when Studio cannot tell who they are. */
+export function askingPerson(
+  context: HostedBrandContext,
+): Pick<FetchHostedRulesOptions, "personKey" | "vouchedPersonId"> {
+  return {
+    personKey: studioPersonKey(context.auth),
+    vouchedPersonId: studioVouchedPersonId(context.auth),
+  };
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {

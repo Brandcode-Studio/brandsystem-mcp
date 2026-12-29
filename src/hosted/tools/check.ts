@@ -1172,7 +1172,7 @@ function buildTasteCounterprompt(
 export function registerCheck(server: McpServer, context: HostedBrandContext) {
   server.tool(
     "brand_check",
-    "Validate draft text, color, font, and CSS against live hosted governance. Read-only. Returns verdict, field checks, findings, recommendations, and cited hosted sources.",
+    "Validate draft text, color, font, and CSS against live hosted governance. Does not check a copy round's layout or a template's fields: brand_runtime slice='rules' section='process' covers those, for the team that runs this brand's work. Read-only. Returns verdict, field checks, findings, recommendations, and cited hosted sources.",
     paramsShape,
     async (args) => {
       const scopeError = enforceToolScope("brand_check", context);
